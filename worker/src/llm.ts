@@ -1,10 +1,17 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
 import { db } from './db.js';
 import { NonRetryableError } from './errors.js';
 
-const client = new Anthropic();
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const DAILY_TOKEN_CAP = Number(process.env.LLM_DAILY_TOKEN_CAP || 2_000_000);
+
+function getClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di worker');
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 async function tokensUsedToday(): Promise<number> {
   // Kira dari 00:00 waktu Malaysia (UTC+8)
@@ -31,18 +38,27 @@ export async function ask(opts: {
   if ((await tokensUsedToday()) >= DAILY_TOKEN_CAP) {
     throw new NonRetryableError('Had token LLM harian dicapai. Tugas dihentikan tanpa ulang cuba.');
   }
-  const res = await client.messages.create({
+
+  const ai = getClient();
+  const res = await ai.models.generateContent({
     model: MODEL,
-    max_tokens: opts.maxTokens ?? 1500,
-    system: opts.system,
-    messages: [{ role: 'user', content: opts.user }],
+    contents: opts.user,
+    config: {
+      systemInstruction: opts.system,
+      maxOutputTokens: opts.maxTokens ?? 1500,
+    },
   });
+
+  const tokensIn = res.usageMetadata?.promptTokenCount ?? 0;
+  const tokensOut = res.usageMetadata?.candidatesTokenCount ?? 0;
+
   await db.from('usage').insert({
     project_id: opts.projectId,
     agent: opts.agent,
     model: MODEL,
-    tokens_in: res.usage.input_tokens,
-    tokens_out: res.usage.output_tokens,
+    tokens_in: tokensIn,
+    tokens_out: tokensOut,
   });
-  return res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+
+  return res.text ?? '';
 }
