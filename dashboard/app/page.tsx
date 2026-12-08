@@ -3,6 +3,7 @@ import { decideApproval, retryTask } from './actions';
 import { KillSwitchButton } from './components/KillSwitchButton';
 import { AddProjectForm } from './components/AddProjectForm';
 import { ProjectCardActions } from './components/ProjectCardActions';
+import { AutoRefresh } from './components/AutoRefresh';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,45 @@ function formatMyt(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur' });
 }
 
+const TASK_LABELS: Record<string, string> = {
+  onboard: 'Pendaftaran Awal (Imbas Web & 10 Idea)',
+  research: 'Penyelidikan Kata Kunci & Komuniti',
+  content: 'Penulisan Kapsyen & Skrip Video',
+  video_gen: 'Render Video TikTok (FFmpeg PC)',
+  payments_check: 'Semakan Pembayaran ToyyibPay',
+  analyze: 'Analisis Prestasi Harian',
+  publish: 'Terbit ke TikTok',
+};
+
+function taskStatusBadge(status: string): { label: string; cls: string } {
+  switch (status) {
+    case 'running':
+      return { label: 'Sedang Berjalan', cls: 'badge badge-green' };
+    case 'queued':
+      return { label: 'Menunggu Giliran', cls: 'badge badge-slate' };
+    case 'awaiting_approval':
+      return { label: 'Menunggu Kelulusan Anda', cls: 'badge badge-yellow' };
+    case 'done':
+      return { label: 'Selesai', cls: 'badge badge-green' };
+    case 'failed':
+      return { label: 'Gagal', cls: 'badge badge-red' };
+    case 'cancelled':
+      return { label: 'Dibatalkan / Ditolak', cls: 'badge badge-slate' };
+    default:
+      return { label: status, cls: 'badge badge-slate' };
+  }
+}
+
+function summarizeResult(result: any): string | null {
+  if (!result || typeof result !== 'object') return null;
+  if (typeof result.profile === 'string') return result.profile;
+  if (typeof result.research === 'string') return result.research;
+  if (typeof result.draft === 'string') return result.draft;
+  if (result.video_url) return `Video siap: ${result.video_url}`;
+  if (result.local_path) return `Fail video di PC: ${result.local_path}`;
+  return JSON.stringify(result, null, 2);
+}
+
 export default async function Home() {
   const now = new Date();
   const mytOffsetMs = 8 * 60 * 60 * 1000;
@@ -60,7 +100,7 @@ export default async function Home() {
     db.from('settings').select('key, value').in('key', ['global_paused', 'worker_heartbeat_cloud', 'worker_heartbeat_pc_video', 'worker_heartbeat']),
     db.from('usage').select('project_id, tokens_in, tokens_out, created_at').gte('created_at', start30dIso),
     db.from('tasks').select('id, kind, worker_role, error, updated_at, projects(name)').eq('status', 'failed').order('updated_at', { ascending: false }).limit(10),
-    db.from('tasks').select('project_id, updated_at').order('updated_at', { ascending: false }).limit(100),
+    db.from('tasks').select('id, project_id, agent, kind, worker_role, status, error, result, updated_at, projects(name)').order('updated_at', { ascending: false }).limit(20),
     db.from('audit_log').select('id, actor, action, created_at, detail').order('created_at', { ascending: false }).limit(10),
   ]);
 
@@ -108,6 +148,7 @@ export default async function Home() {
           </span>
         </div>
         <div className="header-right">
+          <AutoRefresh intervalMs={10000} />
           <KillSwitchButton paused={paused} activeProjectCount={activeProjectCount} />
           <img
             src="/logo-fz.jpg"
@@ -155,6 +196,54 @@ export default async function Home() {
               7 hari: {tokens7d.toLocaleString('ms-MY')} (~RM{estimateMyr(tokens7d).toFixed(2)}) · 30 hari: {tokens30d.toLocaleString('ms-MY')} (~RM{estimateMyr(tokens30d).toFixed(2)})
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Pemantauan Tugas Ejen Langsung */}
+      <section>
+        <h2>Apa Yang Ejen Sedang Buat (Tugas Terkini)</h2>
+        <div className="card audit-list">
+          {recentTasks?.length ? (
+            recentTasks.slice(0, 12).map((t: any) => {
+              const st = taskStatusBadge(t.status);
+              const outputText = summarizeResult(t.result);
+              return (
+                <div key={t.id} style={{ padding: 10, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                  <div className="project-row" style={{ alignItems: 'center' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <b>{t.projects?.name ?? 'Sistem'}</b>
+                        <span>· {TASK_LABELS[t.kind] ?? t.kind}</span>
+                        <span className={st.cls}>{st.label}</span>
+                      </div>
+                      <div className="help" style={{ marginTop: 4 }}>
+                        Pelaksana: {t.worker_role === 'pc-video' ? 'Studio Video PC' : 'Pelayan Awan (Railway)'} · Dikemas kini: {formatMyt(t.updated_at)}
+                      </div>
+                      {t.error && (
+                        <div style={{ color: '#b91c1c', fontSize: 12, marginTop: 4, wordBreak: 'break-word' }}>
+                          Ralat: {t.error}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {outputText && (
+                    <details style={{ marginTop: 8 }}>
+                      <summary style={{ cursor: 'pointer', fontSize: 13, color: '#0284c7', fontWeight: 500 }}>
+                        Lihat Hasil Kerja Ejen
+                      </summary>
+                      <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, marginTop: 8, padding: 10, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                        {outputText.slice(0, 2500)}
+                      </pre>
+                    </details>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <span className="help">
+              Belum ada tugas dijalankan. Daftar aplikasi dan luluskan pendaftaran awal supaya ejen mula bekerja.
+            </span>
+          )}
         </div>
       </section>
 

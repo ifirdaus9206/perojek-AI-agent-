@@ -297,6 +297,30 @@ export async function deleteProject(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function triggerProjectTask(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  const kind = String(formData.get('kind') || '').trim();
+  const allowed: Record<string, { agent: string; priority: number }> = {
+    onboard: { agent: 'orchestrator', priority: 10 },
+    research: { agent: 'penyelidik', priority: 45 },
+    content: { agent: 'penulis-kandungan', priority: 35 },
+    analyze: { agent: 'analisis', priority: 55 },
+  };
+  const cfg = allowed[kind];
+  if (!projectId || !cfg) return;
+
+  await db.from('tasks').insert({
+    project_id: projectId,
+    agent: cfg.agent,
+    kind,
+    worker_role: 'cloud',
+    priority: cfg.priority,
+    payload: { manual_trigger: true },
+  });
+  await audit('owner', `manual_trigger_${kind}`, projectId, { kind });
+  revalidatePath('/');
+}
+
 export async function toggleKillSwitch() {
   const { data } = await db.from('settings').select('value').eq('key', 'global_paused').maybeSingle();
   const next = data?.value !== true;

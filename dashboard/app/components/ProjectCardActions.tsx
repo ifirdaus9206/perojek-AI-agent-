@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { deleteProject, toggleProjectPause, updateProject } from '../actions';
+import { deleteProject, toggleProjectPause, triggerProjectTask, updateProject } from '../actions';
 
 export function ProjectCardActions({
   project,
@@ -37,6 +37,24 @@ export function ProjectCardActions({
   return (
     <div style={{ width: editing ? '100%' : 'auto' }}>
       <div className="actions-row">
+        {project.status === 'onboarding' && (
+          <form action={triggerProjectTask}>
+            <input type="hidden" name="project_id" value={project.id} />
+            <input type="hidden" name="kind" value="onboard" />
+            <button type="submit" className="btn btn-primary">
+              Ulang Pendaftaran Awal
+            </button>
+          </form>
+        )}
+        {project.status === 'active' && (
+          <form action={triggerProjectTask}>
+            <input type="hidden" name="project_id" value={project.id} />
+            <input type="hidden" name="kind" value="content" />
+            <button type="submit" className="btn btn-primary">
+              Jana Skrip Sekarang
+            </button>
+          </form>
+        )}
         {(project.status === 'active' || project.status === 'paused') && (
           <form action={toggleProjectPause}>
             <input type="hidden" name="project_id" value={project.id} />
