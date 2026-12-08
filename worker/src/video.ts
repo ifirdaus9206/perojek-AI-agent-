@@ -79,21 +79,22 @@ export async function renderTikTokVideo(opts: {
 
   const title = escapeDrawtext(opts.project.name.slice(0, 32));
   const bodyLines = wrapLines(opts.script, 26).map(escapeDrawtext);
+  const fontArg = process.platform === 'win32' ? "fontfile='C\\:/Windows/Fonts/segoeui.ttf':" : '';
 
   // Bina lapisan teks menegak 1080x1920 untuk TikTok
   const drawFilters = [
     `drawbox=x=0:y=0:w=1080:h=1920:color=#0f172a@1:t=fill`,
     `drawbox=x=60:y=220:w=960:h=140:color=#1e293b@0.95:t=fill`,
-    `drawtext=text='${title}':fontcolor=#38bdf8:fontsize=56:x=(w-text_w)/2:y=265`,
+    `drawtext=${fontArg}text='${title}':fontcolor=#38bdf8:fontsize=56:x=(w-text_w)/2:y=265`,
   ];
 
   bodyLines.forEach((line, idx) => {
     const y = 460 + idx * 82;
-    drawFilters.push(`drawtext=text='${line}':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=${y}`);
+    drawFilters.push(`drawtext=${fontArg}text='${line}':fontcolor=white:fontsize=46:x=(w-text_w)/2:y=${y}`);
   });
 
   drawFilters.push(
-    `drawtext=text='${escapeDrawtext(opts.project.url)}':fontcolor=#94a3b8:fontsize=34:x=(w-text_w)/2:y=1680`
+    `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url)}':fontcolor=#94a3b8:fontsize=34:x=(w-text_w)/2:y=1680`
   );
 
   const vf = drawFilters.join(',');
