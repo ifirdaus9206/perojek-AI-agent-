@@ -23,16 +23,23 @@ function periodKey(period: 'day' | 'hour', timeZone = 'Asia/Kuala_Lumpur'): stri
 }
 
 // Hanya projek yang sudah diluluskan (status active) dijadualkan.
+// Pemantauan pembayaran (payments_check) HANYA dijadualkan untuk projek yang ada toyyibpay_category_code.
 export async function schedule() {
   const { data: projects, error } = await db
     .from('projects')
-    .select('id, timezone')
+    .select('id, timezone, toyyibpay_category_code')
     .eq('status', 'active');
   if (error) throw error;
 
   for (const p of projects ?? []) {
     const tz = p.timezone || 'Asia/Kuala_Lumpur';
+    const hasToyyibPay = Boolean(p.toyyibpay_category_code && p.toyyibpay_category_code.trim());
+
     for (const s of SCHEDULE) {
+      if (s.kind === 'payments_check' && !hasToyyibPay) {
+        continue;
+      }
+
       const dedupeKey = `${s.kind}:${periodKey(s.period, tz)}`;
 
       // Bergantung pada indeks unik (project_id, kind, dedupe_key) untuk elak race condition
@@ -40,6 +47,7 @@ export async function schedule() {
         project_id: p.id,
         agent: s.kind,
         kind: s.kind,
+        worker_role: 'cloud',
         priority: s.priority,
         dedupe_key: dedupeKey,
         payload: { dedupe: dedupeKey },

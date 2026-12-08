@@ -58,13 +58,22 @@ export default async function Home() {
             Railway Cloud 24/7: <b>{formatHeartbeat(hbCloud)}</b> · PC Video Studio: <b>{formatHeartbeat(hbPcVideo)}</b> · Token hari ini: <b>{tokensToday.toLocaleString('ms-MY')}</b>
           </small>
         </div>
-        <form action={toggleKillSwitch}>
-          <button type="submit" style={{
-            ...btn, background: paused ? '#16a34a' : '#dc2626', color: '#fff', border: 0, padding: '8px 14px',
-          }}>
-            {paused ? 'Sambung semua agent' : 'Henti SEMUA agent'}
-          </button>
-        </form>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <form action={toggleKillSwitch}>
+            <button type="submit" style={{
+              ...btn, background: paused ? '#16a34a' : '#dc2626', color: '#fff', border: 0, padding: '8px 14px',
+            }}>
+              {paused ? 'Sambung semua agent' : 'Henti SEMUA agent'}
+            </button>
+          </form>
+          <img
+            src="/logo-fz.jpg"
+            alt="Bersama FZ"
+            width={56}
+            height={56}
+            style={{ borderRadius: '50%', objectFit: 'cover', border: '2px solid #e2e8f0' }}
+          />
+        </div>
       </header>
 
       {paused && <div style={{ ...card, borderColor: '#dc2626' }}>Semua agent dihentikan. Tiada tugas baru akan dijadualkan atau diambil.</div>}
