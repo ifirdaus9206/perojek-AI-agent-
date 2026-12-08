@@ -1,5 +1,5 @@
 import { db } from '@/lib/supabase';
-import { decideApproval, retryTask } from './actions';
+import { decideApproval, deleteTask, retryTask } from './actions';
 import { KillSwitchButton } from './components/KillSwitchButton';
 import { AddProjectForm } from './components/AddProjectForm';
 import { ProjectCardActions } from './components/ProjectCardActions';
@@ -134,6 +134,8 @@ export default async function Home() {
   }
 
   const activeProjectCount = (projects ?? []).filter((p: any) => p.status === 'active').length;
+  const liveTasks = (recentTasks ?? []).filter((t: any) => t.status === 'running' || t.status === 'queued');
+  const historyTasks = (recentTasks ?? []).filter((t: any) => t.status !== 'running' && t.status !== 'queued');
 
   return (
     <main className="container">
@@ -199,49 +201,29 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Pemantauan Tugas Ejen Langsung */}
+      {/* 1. Bahagian LIVE: Ejen Sedang Bekerja Sekarang */}
       <section>
-        <h2>Apa Yang Ejen Sedang Buat (Tugas Terkini)</h2>
-        <div className="card audit-list">
-          {recentTasks?.length ? (
-            recentTasks.slice(0, 12).map((t: any) => {
+        <h2>Ejen Sedang Bekerja Sekarang ({liveTasks.length})</h2>
+        <div className="card audit-list" style={{ borderColor: liveTasks.length ? '#38bdf8' : '#e2e8f0' }}>
+          {liveTasks.length ? (
+            liveTasks.map((t: any) => {
               const st = taskStatusBadge(t.status);
-              const outputText = summarizeResult(t.result);
               return (
-                <div key={t.id} style={{ padding: 10, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                  <div className="project-row" style={{ alignItems: 'center' }}>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <b>{t.projects?.name ?? 'Sistem'}</b>
-                        <span>· {TASK_LABELS[t.kind] ?? t.kind}</span>
-                        <span className={st.cls}>{st.label}</span>
-                      </div>
-                      <div className="help" style={{ marginTop: 4 }}>
-                        Pelaksana: {t.worker_role === 'pc-video' ? 'Studio Video PC' : 'Pelayan Awan (Railway)'} · Dikemas kini: {formatMyt(t.updated_at)}
-                      </div>
-                      {t.error && (
-                        <div style={{ color: '#b91c1c', fontSize: 12, marginTop: 4, wordBreak: 'break-word' }}>
-                          Ralat: {t.error}
-                        </div>
-                      )}
-                    </div>
+                <div key={t.id} style={{ padding: 10, background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <b>{t.projects?.name ?? 'Sistem'}</b>
+                    <span>· {TASK_LABELS[t.kind] ?? t.kind}</span>
+                    <span className={st.cls}>{st.label}</span>
                   </div>
-                  {outputText && (
-                    <details style={{ marginTop: 8 }}>
-                      <summary style={{ cursor: 'pointer', fontSize: 13, color: '#0284c7', fontWeight: 500 }}>
-                        Lihat Hasil Kerja Ejen
-                      </summary>
-                      <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, marginTop: 8, padding: 10, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                        {outputText.slice(0, 2500)}
-                      </pre>
-                    </details>
-                  )}
+                  <div className="help" style={{ marginTop: 4 }}>
+                    Pelaksana: {t.worker_role === 'pc-video' ? 'Studio Video PC' : 'Pelayan Awan (Railway)'} · Dikemas kini: {formatMyt(t.updated_at)}
+                  </div>
                 </div>
               );
             })
           ) : (
             <span className="help">
-              Belum ada tugas dijalankan. Daftar aplikasi dan luluskan pendaftaran awal supaya ejen mula bekerja.
+              Tiada tugas sedang berjalan pada saat ini (ejen bersedia menunggu tugas baharu atau jadual seterusnya).
             </span>
           )}
         </div>
@@ -381,10 +363,70 @@ export default async function Home() {
         )}
       </section>
 
-      {/* Borang Tambah Aplikasi */}
+      {/* Borang Tambah Aplikasi (Tersembunyi di sebalik 1 butang supaya rapi) */}
       <section>
-        <h2>Tambah Aplikasi Baharu</h2>
         <AddProjectForm />
+      </section>
+
+      {/* 2. Bahagian BAWAH: Rekod Kerja Ejen (Selesai, Gagal & Ditolak) */}
+      <section>
+        <h2>Rekod Kerja Ejen ({historyTasks.length})</h2>
+        <div className="card audit-list">
+          {historyTasks.length ? (
+            historyTasks.slice(0, 15).map((t: any) => {
+              const st = taskStatusBadge(t.status);
+              const outputText = summarizeResult(t.result);
+              const canDelete = t.status === 'cancelled' || t.status === 'failed';
+              return (
+                <div key={t.id} style={{ padding: 10, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                  <div className="project-row" style={{ alignItems: 'center' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <b>{t.projects?.name ?? 'Sistem'}</b>
+                        <span>· {TASK_LABELS[t.kind] ?? t.kind}</span>
+                        <span className={st.cls}>{st.label}</span>
+                      </div>
+                      <div className="help" style={{ marginTop: 4 }}>
+                        Pelaksana: {t.worker_role === 'pc-video' ? 'Studio Video PC' : 'Pelayan Awan (Railway)'} · Dikemas kini: {formatMyt(t.updated_at)}
+                      </div>
+                      {t.error && (
+                        <div style={{ color: '#b91c1c', fontSize: 12, marginTop: 4, wordBreak: 'break-word' }}>
+                          Ralat: {t.error}
+                        </div>
+                      )}
+                    </div>
+                    <div className="actions-row">
+                      {t.status === 'failed' && (
+                        <form action={retryTask}>
+                          <input type="hidden" name="task_id" value={t.id} />
+                          <button type="submit" className="btn">Cuba Semula</button>
+                        </form>
+                      )}
+                      {canDelete && (
+                        <form action={deleteTask}>
+                          <input type="hidden" name="task_id" value={t.id} />
+                          <button type="submit" className="btn btn-danger-outline">Padam</button>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                  {outputText && (
+                    <details style={{ marginTop: 8 }}>
+                      <summary style={{ cursor: 'pointer', fontSize: 13, color: '#0284c7', fontWeight: 500 }}>
+                        Lihat Hasil Kerja Ejen
+                      </summary>
+                      <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13, marginTop: 8, padding: 10, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                        {outputText.slice(0, 2500)}
+                      </pre>
+                    </details>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <span className="help">Belum ada rekod kerja yang selesai atau ditolak.</span>
+          )}
+        </div>
       </section>
 
       {/* Log Aktiviti Terkini */}

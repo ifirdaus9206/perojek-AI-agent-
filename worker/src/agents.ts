@@ -150,11 +150,30 @@ async function content(t: Task): Promise<Outcome> {
 
   const platforms = (p.target_platforms?.length ? p.target_platforms : ['tiktok']).join(', ');
 
+  // Baca draf/sebab yang pernah DITOLAK oleh pemilik supaya AI tidak mengulang ayat yang sama
+  const { data: rejectedRows } = await db
+    .from('approvals')
+    .select('summary, rejection_reason')
+    .eq('project_id', p.id)
+    .eq('kind', 'content')
+    .eq('decision', 'rejected')
+    .order('decided_at', { ascending: false })
+    .limit(5);
+
+  const avoidContext = rejectedRows?.length
+    ? `\n\nPENTING — ELAKKAN MENGULANG AYAT ATAU SUDUT YANG PERNAH DITOLAK PEMILIK INI:\n${rejectedRows
+        .map(
+          (r, i) =>
+            `${i + 1}) Sebab ditolak: ${r.rejection_reason || 'Tidak sesuai'}\n   Contoh ditolak: ${String(r.summary || '').slice(0, 300)}`
+        )
+        .join('\n')}`
+    : '';
+
   const draft = await ask({
     projectId: p.id,
     agent: 'penulis-kandungan',
     system: SYSTEM_MS,
-    user: `Tulis dalam format jelas:\nCAPTION:\n(1 caption menarik untuk ${platforms})\n\nSKRIP_VIDEO:\n(1 skrip suara latar 15-20 saat untuk video pendek TikTok "${p.name}").\n\nElakkan dakwaan harga atau ciri yang tidak disahkan.${context}`,
+    user: `Tulis dalam format jelas:\nCAPTION:\n(1 caption menarik untuk ${platforms} dengan ajakan bertindak "Klik pautan di bio" atau layari ${p.url})\n\nSKRIP_VIDEO:\n(1 skrip suara latar 15-20 saat yang segar dan berbeza untuk video pendek TikTok "${p.name}").\n\nElakkan dakwaan harga atau ciri yang tidak disahkan.${context}${avoidContext}`,
     maxTokens: 1200,
   });
 

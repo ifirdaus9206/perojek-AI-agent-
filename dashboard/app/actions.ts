@@ -232,6 +232,29 @@ export async function retryTask(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function deleteTask(formData: FormData) {
+  const taskId = String(formData.get('task_id') || '').trim();
+  if (!taskId) return;
+
+  // Hanya benarkan padam tugas yang sudah ditolak/dibatalkan atau gagal
+  const { data } = await db
+    .from('tasks')
+    .delete()
+    .eq('id', taskId)
+    .in('status', ['cancelled', 'failed'])
+    .select('project_id, kind, status')
+    .maybeSingle();
+
+  if (data) {
+    await audit('owner', 'task_deleted', data.project_id, {
+      task_id: taskId,
+      kind: data.kind,
+      status: data.status,
+    });
+  }
+  revalidatePath('/');
+}
+
 export async function toggleProjectPause(formData: FormData) {
   const projectId = String(formData.get('project_id') || '').trim();
   const currentStatus = String(formData.get('status') || '').trim();
