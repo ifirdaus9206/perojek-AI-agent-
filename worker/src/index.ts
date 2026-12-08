@@ -1,14 +1,26 @@
 import os from 'node:os';
-import { db, claimNext, isGloballyPaused, reapStaleTasks, updateHeartbeat, audit, Task } from './db.js';
+import {
+  db,
+  claimNext,
+  isGloballyPaused,
+  reapStaleTasks,
+  updateHeartbeat,
+  audit,
+  Task,
+  WorkerRole,
+} from './db.js';
 import { runTask, Outcome } from './agents.js';
 import { schedule } from './scheduler.js';
 import { isNonRetryableError } from './errors.js';
+import { notifyOwner } from './notify.js';
 
 const POLL_MS = 5000;
 const SCHEDULE_EVERY_MS = 60_000;
 const REAP_EVERY_MS = 5 * 60_000;
 const HEARTBEAT_EVERY_MS = 30_000;
-const WORKER_ID = process.env.RAILWAY_REPLICA_ID || `${os.hostname()}-${process.pid}`;
+const WORKER_ROLE: WorkerRole = process.env.WORKER_ROLE === 'pc-video' ? 'pc-video' : 'cloud';
+const WORKER_ID =
+  process.env.RAILWAY_REPLICA_ID || `${WORKER_ROLE}-${os.hostname()}-${process.pid}`;
 
 let running = true;
 process.on('SIGTERM', () => { running = false; });
@@ -41,20 +53,40 @@ async function finish(task: Task, out: Outcome | null, err?: unknown) {
     await audit('worker', retry ? 'task_retry' : 'task_failed', task.project_id, {
       task_id: task.id,
       kind: task.kind,
+      worker_role: WORKER_ROLE,
       attempts: nextAttempts,
       non_retryable: nonRetryable,
       error: message,
     });
+
+    if (!retry) {
+      await notifyOwner(`[Hab Agent · GAGAL]\nTugas: ${task.kind}\nRalat: ${message}`);
+    }
     return;
   }
 
   if (out?.approval) {
-    await db.from('approvals').insert({
-      task_id: task.id,
-      project_id: task.project_id,
-      kind: out.approval.kind,
-      summary: out.approval.summary,
-    });
+    const { data: appr } = await db
+      .from('approvals')
+      .insert({
+        task_id: task.id,
+        project_id: task.project_id,
+        kind: out.approval.kind,
+        summary: out.approval.summary,
+      })
+      .select('id')
+      .single();
+
+    if (out.assetId && appr?.id) {
+      await db
+        .from('content_assets')
+        .update({ approval_id: appr.id, updated_at: now })
+        .eq('id', out.assetId);
+    }
+
+    await notifyOwner(
+      `[Hab Agent · KELULUSAN BAHARU]\nJenis: ${out.approval.kind}\n\n${out.approval.summary.slice(0, 500)}`
+    );
   }
 
   await db.from('tasks').update({
@@ -68,7 +100,7 @@ async function finish(task: Task, out: Outcome | null, err?: unknown) {
 }
 
 async function main() {
-  console.log(`Worker Hab Agent bermula (${WORKER_ID})`);
+  console.log(`Worker Hab Agent bermula [role=${WORKER_ROLE}] (${WORKER_ID})`);
   let lastSchedule = 0;
   let lastReap = 0;
   let lastHeartbeat = 0;
@@ -79,10 +111,10 @@ async function main() {
 
       if (nowMs - lastHeartbeat > HEARTBEAT_EVERY_MS) {
         lastHeartbeat = nowMs;
-        await updateHeartbeat(WORKER_ID);
+        await updateHeartbeat(WORKER_ID, WORKER_ROLE);
       }
 
-      if (nowMs - lastReap > REAP_EVERY_MS) {
+      if (WORKER_ROLE === 'cloud' && nowMs - lastReap > REAP_EVERY_MS) {
         lastReap = nowMs;
         await reapStaleTasks(15);
       }
@@ -93,12 +125,12 @@ async function main() {
         continue;
       }
 
-      if (nowMs - lastSchedule > SCHEDULE_EVERY_MS) {
+      if (WORKER_ROLE === 'cloud' && nowMs - lastSchedule > SCHEDULE_EVERY_MS) {
         lastSchedule = nowMs;
         await schedule();
       }
 
-      const task = await claimNext(WORKER_ID);
+      const task = await claimNext(WORKER_ID, WORKER_ROLE);
       if (!task) {
         await sleep(POLL_MS);
         continue;

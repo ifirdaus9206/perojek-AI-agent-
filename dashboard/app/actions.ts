@@ -64,6 +64,7 @@ export async function addProject(formData: FormData) {
     project_id: data.id,
     agent: 'orchestrator',
     kind: 'onboard',
+    worker_role: 'cloud',
     priority: 10,
     payload: {},
   });
@@ -77,12 +78,14 @@ export async function decideApproval(formData: FormData) {
 
   const decision = String(formData.get('decision')) === 'approved' ? 'approved' : 'rejected';
   const rejectionReason = String(formData.get('rejection_reason') || '').trim() || null;
+  const editedSummary = String(formData.get('edited_summary') || '').trim() || null;
 
   // Hanya kemas kini jika masih 'pending' untuk elak klik berganda (race condition)
   const { data: appr, error } = await db
     .from('approvals')
     .update({
       decision,
+      edited_summary: decision === 'approved' ? editedSummary : null,
       rejection_reason: decision === 'rejected' ? rejectionReason : null,
       decided_at: new Date().toISOString(),
     })
@@ -93,7 +96,6 @@ export async function decideApproval(formData: FormData) {
 
   if (error) throw new Error(error.message);
   if (!appr) {
-    // Sudah diproses sebelum ini (klik berganda)
     revalidatePath('/');
     return;
   }
@@ -101,21 +103,77 @@ export async function decideApproval(formData: FormData) {
   const now = new Date().toISOString();
 
   if (decision === 'approved') {
-    // Tandakan tugas asal sebagai 'done' (BUKAN 'queued') supaya tidak berlaku gelung tanpa henti
     await db.from('tasks').update({ status: 'done', updated_at: now }).eq('id', appr.task_id);
 
     if (appr.kind === 'onboarding') {
       await db.from('projects').update({ status: 'active', updated_at: now }).eq('id', appr.project_id);
     }
+
     if (appr.kind === 'content') {
-      // Kandungan diluluskan: cipta tugas 'publish' baharu untuk pengurus sosial
+      // Cari aset kandungan berkaitan & hantar tugas render video ke PC Video Studio (Mod Hybrid)
+      const { data: asset } = await db
+        .from('content_assets')
+        .select('id, caption, script')
+        .eq('approval_id', id)
+        .maybeSingle();
+
+      if (asset?.id) {
+        await db
+          .from('content_assets')
+          .update({
+            status: 'video_queued',
+            ...(editedSummary ? { script: editedSummary } : {}),
+            updated_at: now,
+          })
+          .eq('id', asset.id);
+      }
+
+      await db.from('tasks').insert({
+        project_id: appr.project_id,
+        agent: 'studio-video',
+        kind: 'video_gen',
+        worker_role: 'pc-video',
+        priority: 40,
+        dedupe_key: `video_gen:${id}`,
+        payload: {
+          approval_id: id,
+          source_task_id: appr.task_id,
+          asset_id: asset?.id ?? null,
+          script: editedSummary ?? asset?.script ?? '',
+          caption: asset?.caption ?? '',
+        },
+      });
+    }
+
+    if (appr.kind === 'video') {
+      // Video diluluskan pemilik: hantar tugas 'publish' ke Railway Cloud Worker untuk TikTok
+      const { data: asset } = await db
+        .from('content_assets')
+        .select('id, caption, video_url')
+        .eq('approval_id', id)
+        .maybeSingle();
+
+      if (asset?.id) {
+        await db
+          .from('content_assets')
+          .update({ status: 'approved', updated_at: now })
+          .eq('id', asset.id);
+      }
+
       await db.from('tasks').insert({
         project_id: appr.project_id,
         agent: 'pengurus-sosial',
         kind: 'publish',
+        worker_role: 'cloud',
         priority: 20,
         dedupe_key: `publish:${id}`,
-        payload: { approval_id: id, source_task_id: appr.task_id },
+        payload: {
+          approval_id: id,
+          source_task_id: appr.task_id,
+          asset_id: asset?.id ?? null,
+          caption: editedSummary ?? asset?.caption ?? '',
+          video_url: asset?.video_url ?? '',
+        },
       });
     }
   } else {
@@ -127,6 +185,33 @@ export async function decideApproval(formData: FormData) {
     kind: appr.kind,
     rejection_reason: rejectionReason,
   });
+  revalidatePath('/');
+}
+
+export async function retryTask(formData: FormData) {
+  const taskId = String(formData.get('task_id') || '').trim();
+  if (!taskId) return;
+
+  const now = new Date().toISOString();
+  const { data } = await db
+    .from('tasks')
+    .update({
+      status: 'queued',
+      attempts: 0,
+      error: null,
+      locked_at: null,
+      worker_id: null,
+      run_after: now,
+      updated_at: now,
+    })
+    .eq('id', taskId)
+    .eq('status', 'failed')
+    .select('project_id, kind')
+    .maybeSingle();
+
+  if (data) {
+    await audit('owner', 'task_manual_retry', data.project_id, { task_id: taskId, kind: data.kind });
+  }
   revalidatePath('/');
 }
 

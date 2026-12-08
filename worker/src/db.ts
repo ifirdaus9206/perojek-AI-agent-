@@ -6,10 +6,13 @@ export const db = createClient(
   { auth: { persistSession: false } }
 );
 
+export type WorkerRole = 'cloud' | 'pc-video';
+
 export type Task = {
   id: string;
   project_id: string | null;
   kind: string;
+  worker_role: WorkerRole;
   attempts: number;
   max_attempts: number;
   payload: Record<string, any>;
@@ -44,15 +47,21 @@ export async function isGloballyPaused(): Promise<boolean> {
   return data?.value === true;
 }
 
-export async function updateHeartbeat(workerId: string): Promise<void> {
-  await db.from('settings').upsert({
-    key: 'worker_heartbeat',
-    value: { worker_id: workerId, last_seen: new Date().toISOString() },
-  });
+export async function updateHeartbeat(workerId: string, role: WorkerRole): Promise<void> {
+  const key = role === 'pc-video' ? 'worker_heartbeat_pc_video' : 'worker_heartbeat_cloud';
+  const payload = { worker_id: workerId, role, last_seen: new Date().toISOString() };
+  await db.from('settings').upsert([
+    { key, value: payload },
+    // Kekalkan kunci lama 'worker_heartbeat' untuk keserasian ke belakang
+    ...(role === 'cloud' ? [{ key: 'worker_heartbeat', value: payload }] : []),
+  ]);
 }
 
-export async function claimNext(workerId: string): Promise<Task | null> {
-  const { data, error } = await db.rpc('claim_any_task', { p_worker_id: workerId });
+export async function claimNext(workerId: string, role: WorkerRole): Promise<Task | null> {
+  const { data, error } = await db.rpc('claim_any_task', {
+    p_worker_id: workerId,
+    p_worker_role: role,
+  });
   if (error) throw error;
   return (data?.[0] as Task) ?? null;
 }

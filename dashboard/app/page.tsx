@@ -1,5 +1,5 @@
 import { db } from '@/lib/supabase';
-import { addProject, decideApproval, toggleKillSwitch, toggleProjectPause } from './actions';
+import { addProject, decideApproval, retryTask, toggleKillSwitch, toggleProjectPause } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,23 +10,52 @@ const btn: React.CSSProperties = {
   padding: '6px 12px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer',
 };
 
+function formatHeartbeat(hb: { worker_id?: string; last_seen?: string } | null): string {
+  if (!hb?.last_seen) return 'Belum berhubung';
+  const ageSec = Math.round((Date.now() - new Date(hb.last_seen).getTime()) / 1000);
+  const label = ageSec < 120 ? 'Aktif' : 'Offline';
+  return `${label} (${ageSec}s lalu)`;
+}
+
+function extractVideoUrl(text: string): string | null {
+  const m = text.match(/https:\/\/[^\s]+\.mp4/i);
+  return m ? m[0] : null;
+}
+
 export default async function Home() {
-  const [{ data: projects }, { data: approvals }, { data: sw }, { data: hb }] = await Promise.all([
+  const now = new Date();
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now.getTime() + mytOffsetMs);
+  mytNow.setUTCHours(0, 0, 0, 0);
+  const startTodayIso = new Date(mytNow.getTime() - mytOffsetMs).toISOString();
+
+  const [
+    { data: projects },
+    { data: approvals },
+    { data: settingsRows },
+    { data: usageRows },
+    { data: failedTasks },
+  ] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('approvals').select('id, kind, summary, created_at, projects(name)').eq('decision', 'pending').order('created_at'),
-    db.from('settings').select('value').eq('key', 'global_paused').maybeSingle(),
-    db.from('settings').select('value').eq('key', 'worker_heartbeat').maybeSingle(),
+    db.from('settings').select('key, value').in('key', ['global_paused', 'worker_heartbeat_cloud', 'worker_heartbeat_pc_video', 'worker_heartbeat']),
+    db.from('usage').select('tokens_in, tokens_out').gte('created_at', startTodayIso),
+    db.from('tasks').select('id, kind, worker_role, error, updated_at, projects(name)').eq('status', 'failed').order('updated_at', { ascending: false }).limit(10),
   ]);
-  const paused = sw?.value === true;
-  const heartbeat = hb?.value as { worker_id?: string; last_seen?: string } | null;
+
+  const settingsMap = Object.fromEntries((settingsRows ?? []).map((r: any) => [r.key, r.value]));
+  const paused = settingsMap.global_paused === true;
+  const hbCloud = settingsMap.worker_heartbeat_cloud ?? settingsMap.worker_heartbeat ?? null;
+  const hbPcVideo = settingsMap.worker_heartbeat_pc_video ?? null;
+  const tokensToday = (usageRows ?? []).reduce((s: number, r: any) => s + (r.tokens_in ?? 0) + (r.tokens_out ?? 0), 0);
 
   return (
     <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 960, margin: '0 auto', padding: 24 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h1 style={{ margin: 0 }}>Hab Agent</h1>
-          <small style={{ color: '#475569' }}>
-            Worker: {heartbeat?.last_seen ? `Aktif (${heartbeat.worker_id} · ${new Date(heartbeat.last_seen).toLocaleString('ms-MY')})` : 'Belum berhubung'}
+          <h1 style={{ margin: 0 }}>Hab Agent (Mod Hybrid)</h1>
+          <small style={{ color: '#475569', display: 'block', marginTop: 4 }}>
+            Railway Cloud 24/7: <b>{formatHeartbeat(hbCloud)}</b> · PC Video Studio: <b>{formatHeartbeat(hbPcVideo)}</b> · Token hari ini: <b>{tokensToday.toLocaleString('ms-MY')}</b>
           </small>
         </div>
         <form action={toggleKillSwitch}>
@@ -42,25 +71,61 @@ export default async function Home() {
 
       <section>
         <h2>Kelulusan menunggu ({approvals?.length ?? 0})</h2>
-        {approvals?.length ? approvals.map((a: any) => (
-          <div key={a.id} style={card}>
-            <p style={{ marginTop: 0 }}>
-              <b>{a.projects?.name}</b> · <small>{a.kind}</small>
-            </p>
-            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{a.summary}</pre>
-            <form action={decideApproval} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input type="hidden" name="id" value={a.id} />
-              <button name="decision" value="approved" style={{ ...btn, background: '#16a34a', color: '#fff', border: 0 }}>Lulus</button>
-              <input
-                name="rejection_reason"
-                placeholder="Sebab tolak (pilihan)"
-                style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', flex: 1, minWidth: 180 }}
-              />
-              <button name="decision" value="rejected" style={{ ...btn, color: '#dc2626' }}>Tolak</button>
-            </form>
-          </div>
-        )) : <p>Tiada kelulusan menunggu.</p>}
+        {approvals?.length ? approvals.map((a: any) => {
+          const videoUrl = a.kind === 'video' ? extractVideoUrl(a.summary) : null;
+          return (
+            <div key={a.id} style={card}>
+              <p style={{ marginTop: 0 }}>
+                <b>{a.projects?.name}</b> · <small style={{ textTransform: 'uppercase' }}>{a.kind}</small>
+              </p>
+              {videoUrl && (
+                <video src={videoUrl} controls style={{ maxWidth: 260, borderRadius: 8, marginBottom: 12, display: 'block' }} />
+              )}
+              <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', marginBottom: 12 }}>{a.summary}</pre>
+              <form action={decideApproval} style={{ display: 'grid', gap: 8 }}>
+                <input type="hidden" name="id" value={a.id} />
+                {(a.kind === 'content' || a.kind === 'video') && (
+                  <textarea
+                    name="edited_summary"
+                    rows={2}
+                    placeholder="Sunting skrip/caption sebelum lulus (pilihan — kosongkan jika kekal asal)"
+                    style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1', fontFamily: 'inherit' }}
+                  />
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button name="decision" value="approved" style={{ ...btn, background: '#16a34a', color: '#fff', border: 0 }}>
+                    {a.kind === 'content' ? 'Lulus & Render Video (PC)' : a.kind === 'video' ? 'Lulus & Hantar ke TikTok' : 'Lulus'}
+                  </button>
+                  <input
+                    name="rejection_reason"
+                    placeholder="Sebab tolak (pilihan)"
+                    style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', flex: 1, minWidth: 180 }}
+                  />
+                  <button name="decision" value="rejected" style={{ ...btn, color: '#dc2626' }}>Tolak</button>
+                </div>
+              </form>
+            </div>
+          );
+        }) : <p>Tiada kelulusan menunggu.</p>}
       </section>
+
+      {failedTasks && failedTasks.length > 0 && (
+        <section>
+          <h2>Tugas Gagal ({failedTasks.length})</h2>
+          {failedTasks.map((t: any) => (
+            <div key={t.id} style={{ ...card, borderColor: '#fca5a5', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div>
+                <b>{t.projects?.name ?? 'Sistem'}</b> · <code>{t.kind}</code> <small>({t.worker_role})</small>
+                <div style={{ color: '#b91c1c', fontSize: 13 }}>{t.error}</div>
+              </div>
+              <form action={retryTask}>
+                <input type="hidden" name="task_id" value={t.id} />
+                <button type="submit" style={btn}>Cuba Semula</button>
+              </form>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section>
         <h2>Projek</h2>

@@ -1,16 +1,15 @@
 import { GoogleGenAI } from '@google/genai';
 import { db } from './db.js';
 import { NonRetryableError } from './errors.js';
+import { notifyOwner } from './notify.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const DAILY_TOKEN_CAP = Number(process.env.LLM_DAILY_TOKEN_CAP || 2_000_000);
+let warned80Date = '';
 
-function getClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di worker');
-  }
-  return new GoogleGenAI({ apiKey });
+function mytDateKey(): string {
+  const mytNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return mytNow.toISOString().slice(0, 10);
 }
 
 async function tokensUsedToday(): Promise<number> {
@@ -28,6 +27,14 @@ async function tokensUsedToday(): Promise<number> {
   return (data ?? []).reduce((sum, r) => sum + r.tokens_in + r.tokens_out, 0);
 }
 
+function getClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di worker');
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
 export async function ask(opts: {
   projectId: string | null;
   agent: string;
@@ -35,7 +42,9 @@ export async function ask(opts: {
   user: string;
   maxTokens?: number;
 }): Promise<string> {
-  if ((await tokensUsedToday()) >= DAILY_TOKEN_CAP) {
+  const usedBefore = await tokensUsedToday();
+  if (usedBefore >= DAILY_TOKEN_CAP) {
+    await notifyOwner(`[Hab Agent · HAD TOKEN 100%]\nPenggunaan hari ini (${usedBefore.toLocaleString()}) mencapai had ${DAILY_TOKEN_CAP.toLocaleString()}.`);
     throw new NonRetryableError('Had token LLM harian dicapai. Tugas dihentikan tanpa ulang cuba.');
   }
 
@@ -59,6 +68,15 @@ export async function ask(opts: {
     tokens_in: tokensIn,
     tokens_out: tokensOut,
   });
+
+  const usedAfter = usedBefore + tokensIn + tokensOut;
+  const todayKey = mytDateKey();
+  if (usedAfter >= DAILY_TOKEN_CAP * 0.8 && warned80Date !== todayKey) {
+    warned80Date = todayKey;
+    await notifyOwner(
+      `[Hab Agent · AMARAN TOKEN 80%]\nPenggunaan hari ini: ${usedAfter.toLocaleString()} / ${DAILY_TOKEN_CAP.toLocaleString()}.`
+    );
+  }
 
   return res.text ?? '';
 }

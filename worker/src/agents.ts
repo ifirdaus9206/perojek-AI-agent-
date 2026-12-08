@@ -1,11 +1,14 @@
 import { db, getProject, getProjectProfile, upsertProjectProfile, audit, Task } from './db.js';
 import { ask } from './llm.js';
 import { fetchRecentPayments } from './toyyibpay.js';
+import { renderTikTokVideo } from './video.js';
+import { publishToTikTok } from './publishers/tiktok.js';
 import { NonRetryableError } from './errors.js';
 
 export type Outcome = {
   result: Record<string, any>;
-  approval?: { kind: 'onboarding' | 'content'; summary: string };
+  assetId?: string;
+  approval?: { kind: 'onboarding' | 'content' | 'video'; summary: string };
 };
 
 const SYSTEM_MS =
@@ -74,6 +77,25 @@ async function safeFetchPageText(url: string): Promise<string> {
     .slice(0, 6000);
 }
 
+// Agent Penyemak Dakwaan (Fasa 2): semak harga, jaminan, & ciri terhadap profil sahih
+async function runClaimCheck(projectId: string, draft: string, profileText: string): Promise<string[]> {
+  const check = await ask({
+    projectId,
+    agent: 'penyemak-dakwaan',
+    system:
+      'Anda ialah penyemak pematuhan kandungan. Bandingkan draf pemasaran dengan profil produk sahih. Senaraikan HANYA dakwaan berisiko (harga tidak sah, jaminan keterlaluan, ciri tiada dalam profil). Jika selamat sepenuhnya, balas tepat: TIADA_AMARAN',
+    user: `PROFIL PRODUK SAHIH:\n${profileText.slice(0, 2000)}\n\nDRAF KANDUNGAN:\n${draft.slice(0, 2000)}`,
+    maxTokens: 400,
+  });
+
+  if (check.includes('TIADA_AMARAN')) return [];
+  return check
+    .split('\n')
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
 async function onboard(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   let page = '';
@@ -93,7 +115,6 @@ async function onboard(t: Task): Promise<Outcome> {
     maxTokens: 2000,
   });
 
-  // Simpan profil dalam project_profiles supaya agent research & content mempunyai konteks sahih
   await upsertProjectProfile(p.id, text);
 
   return {
@@ -122,22 +143,103 @@ async function research(t: Task): Promise<Outcome> {
 async function content(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const profile = await getProjectProfile(p.id);
-  const context = profile?.raw_profile
-    ? `\n\nRujuk profil produk ini sahaja (jangan reka fakta di luar profil):\n${profile.raw_profile.slice(0, 2500)}`
+  const profileText = profile?.raw_profile ?? '';
+  const context = profileText
+    ? `\n\nRujuk profil produk ini sahaja (jangan reka fakta di luar profil):\n${profileText.slice(0, 2500)}`
     : '';
 
   const platforms = (p.target_platforms?.length ? p.target_platforms : ['tiktok']).join(', ');
 
-  const text = await ask({
+  const draft = await ask({
     projectId: p.id,
     agent: 'penulis-kandungan',
     system: SYSTEM_MS,
-    user: `Tulis 3 caption pendek untuk platform (${platforms}) dan 1 skrip video 20 saat untuk "${p.name}". Elakkan dakwaan harga atau ciri yang tidak disahkan.${context}`,
+    user: `Tulis dalam format jelas:\nCAPTION:\n(1 caption menarik untuk ${platforms})\n\nSKRIP_VIDEO:\n(1 skrip suara latar 15-20 saat untuk video pendek TikTok "${p.name}").\n\nElakkan dakwaan harga atau ciri yang tidak disahkan.${context}`,
     maxTokens: 1200,
   });
+
+  // Jalankan Agent Penyemak Dakwaan (Fasa 2)
+  const warnings = profileText ? await runClaimCheck(p.id, draft, profileText) : [];
+
+  const captionMatch = draft.match(/CAPTION:\s*([\s\S]*?)(?=SKRIP_VIDEO:|$)/i);
+  const scriptMatch = draft.match(/SKRIP_VIDEO:\s*([\s\S]*)$/i);
+  const caption = (captionMatch?.[1] ?? draft).trim();
+  const script = (scriptMatch?.[1] ?? draft).trim();
+
+  // Simpan dalam content_assets supaya video_gen & publish boleh menggunakannya
+  const { data: asset } = await db
+    .from('content_assets')
+    .insert({
+      project_id: p.id,
+      task_id: t.id,
+      platform: p.target_platforms?.[0] ?? 'tiktok',
+      caption,
+      script,
+      claim_warnings: warnings,
+      status: 'draft',
+    })
+    .select('id')
+    .single();
+
+  const warningHeader = warnings.length
+    ? `⚠️ AMARAN PENYEMAK DAKWAAN:\n${warnings.map((w) => `- ${w}`).join('\n')}\n\n`
+    : '✅ Semakan dakwaan: Tiada amaran.\n\n';
+
   return {
-    result: { draft: text },
-    approval: { kind: 'content', summary: `Draf kandungan (${platforms}): ${p.name}\n\n${text.slice(0, 2500)}` },
+    result: { draft, caption, script, warnings, asset_id: asset?.id ?? null },
+    assetId: asset?.id,
+    approval: {
+      kind: 'content',
+      summary: `${warningHeader}Draf (${platforms}): ${p.name}\n\n${draft.slice(0, 2400)}`,
+    },
+  };
+}
+
+// PC Studio Video (WORKER_ROLE=pc-video): render MP4 1080x1920 di PC & muat naik untuk pratonton
+async function videoGen(t: Task): Promise<Outcome> {
+  const p = await getProject(t.project_id);
+  const assetId = String(t.payload?.asset_id ?? '');
+
+  let script = String(t.payload?.script ?? '');
+  let caption = String(t.payload?.caption ?? '');
+
+  if (assetId) {
+    const { data: asset } = await db.from('content_assets').select('*').eq('id', assetId).maybeSingle();
+    if (asset) {
+      script = asset.script || script;
+      caption = asset.caption || caption;
+    }
+  }
+  if (!script) throw new NonRetryableError('Skrip video kosong — tidak dapat render');
+
+  const rendered = await renderTikTokVideo({
+    project: p,
+    script,
+    assetId: assetId || t.id,
+  });
+
+  if (assetId) {
+    await db
+      .from('content_assets')
+      .update({
+        video_url: rendered.publicUrl,
+        status: 'video_ready',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', assetId);
+  }
+
+  const previewLine = rendered.publicUrl
+    ? `Pratonton video: ${rendered.publicUrl}`
+    : `Fail tempatan di PC: ${rendered.localPath} (cipta bucket 'videos' awam di Supabase Storage untuk pratonton terus di dashboard)`;
+
+  return {
+    result: { local_path: rendered.localPath, video_url: rendered.publicUrl, asset_id: assetId || null },
+    assetId: assetId || undefined,
+    approval: {
+      kind: 'video',
+      summary: `Video TikTok siap untuk ${p.name}\n${previewLine}\n\nCaption:\n${caption.slice(0, 600)}`,
+    },
   };
 }
 
@@ -166,15 +268,53 @@ async function analyze(t: Task): Promise<Outcome> {
 }
 
 async function publish(t: Task): Promise<Outcome> {
-  // Stub sengaja: jangan terbit tanpa adapter TikTok/sosial yang diuji (Fasa 2)
-  await audit('worker', 'publish_blocked_no_adapter', t.project_id, { task_id: t.id });
-  throw new NonRetryableError('Adapter media sosial (TikTok) belum disambung (Fasa 2)');
+  const p = await getProject(t.project_id);
+  const assetId = String(t.payload?.asset_id ?? '');
+
+  let caption = String(t.payload?.caption ?? '');
+  let videoUrl = String(t.payload?.video_url ?? '');
+
+  if (assetId) {
+    const { data: asset } = await db.from('content_assets').select('*').eq('id', assetId).maybeSingle();
+    if (asset) {
+      caption = asset.caption || caption;
+      videoUrl = asset.video_url || videoUrl;
+    }
+  }
+
+  const published = await publishToTikTok({
+    project: p,
+    caption,
+    videoUrl,
+    mode: process.env.TIKTOK_PUBLISH_MODE === 'direct_post' ? 'direct_post' : 'inbox_draft',
+  });
+
+  if (assetId) {
+    await db
+      .from('content_assets')
+      .update({
+        external_post_id: published.publishId,
+        status: 'published',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', assetId);
+  }
+
+  await audit('worker', 'tiktok_published', p.id, {
+    task_id: t.id,
+    asset_id: assetId || null,
+    publish_id: published.publishId,
+    mode: published.mode,
+  });
+
+  return { result: { platform: 'tiktok', publish_id: published.publishId, mode: published.mode } };
 }
 
 const handlers: Record<string, (t: Task) => Promise<Outcome>> = {
   onboard,
   research,
   content,
+  video_gen: videoGen,
   payments_check: paymentsCheck,
   analyze,
   publish,

@@ -31,6 +31,8 @@ create table if not exists tasks (
   project_id uuid references projects(id) on delete cascade,
   agent text,
   kind text not null,
+  worker_role text not null default 'cloud'
+    check (worker_role in ('cloud','pc-video')),
   priority int not null default 50,
   payload jsonb not null default '{}'::jsonb,
   dedupe_key text,
@@ -100,8 +102,11 @@ create table if not exists payments_snapshot (
   fetched_at timestamptz not null default now()
 );
 
--- Ambil satu tugas dengan selamat untuk worker (hanya projek active atau tugas onboard)
-create or replace function claim_any_task(p_worker_id text default 'worker-1')
+-- Ambil satu tugas dengan selamat untuk worker (Mod Hybrid: cloud vs pc-video)
+create or replace function claim_any_task(
+  p_worker_id text default 'worker-1',
+  p_worker_role text default 'cloud'
+)
 returns setof tasks
 language plpgsql
 as $$
@@ -117,6 +122,7 @@ begin
        from tasks tk
        left join projects p on p.id = tk.project_id
       where tk.status = 'queued'
+        and tk.worker_role = p_worker_role
         and tk.run_after <= now()
         and (
           tk.project_id is null
@@ -155,11 +161,29 @@ begin
   return v_count;
 end $$;
 
+create table if not exists content_assets (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid references projects(id) on delete cascade,
+  task_id uuid references tasks(id) on delete set null,
+  approval_id uuid references approvals(id) on delete set null,
+  platform text not null default 'tiktok',
+  caption text not null default '',
+  script text not null default '',
+  video_url text,
+  claim_warnings jsonb not null default '[]'::jsonb,
+  external_post_id text,
+  status text not null default 'draft'
+    check (status in ('draft', 'video_queued', 'video_ready', 'approved', 'published', 'failed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Aktifkan RLS. Tiada dasar untuk anon. Hanya service_role (server) boleh akses.
 alter table projects enable row level security;
 alter table project_profiles enable row level security;
 alter table tasks enable row level security;
 alter table approvals enable row level security;
+alter table content_assets enable row level security;
 alter table audit_log enable row level security;
 alter table settings enable row level security;
 alter table usage enable row level security;
