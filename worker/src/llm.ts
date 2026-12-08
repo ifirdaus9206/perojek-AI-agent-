@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { db } from './db.js';
 import { NonRetryableError } from './errors.js';
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const DAILY_TOKEN_CAP = Number(process.env.LLM_DAILY_TOKEN_CAP || 2_000_000);
 
 function getClient(): GoogleGenAI {

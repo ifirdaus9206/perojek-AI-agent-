@@ -19,5 +19,5 @@ Rujuk pelan teknikal penuh di [plan.md](./plan.md).
    - Tetapkan ENV: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DASH_USER`, `DASH_PASSWORD`.
 4. **Railway (Worker 24 Jam)**:
    - Cipta projek dari repo yang sama, set **Root Directory** kepada `worker`, Start Command `npm start` (tanpa domain awam).
-   - Tetapkan ENV: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`, `LLM_DAILY_TOKEN_CAP`, `TOYYIBPAY_TX_ENDPOINT`, dan `TOYYIBPAY_SECRET_KEY_<SLUG>`.
+   - Tetapkan ENV: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `LLM_DAILY_TOKEN_CAP`, `TOYYIBPAY_TX_ENDPOINT`, dan `TOYYIBPAY_SECRET_KEY_<SLUG>`.
 5. **Uji App Pertama**: Buka dashboard, daftar app pertama (cth: `snap-stok-ai-fqx6`), dan luluskan profil onboarding.
