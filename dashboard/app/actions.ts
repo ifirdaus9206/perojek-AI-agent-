@@ -229,6 +229,57 @@ export async function toggleProjectPause(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function updateProject(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  if (!projectId) throw new Error('ID projek tidak sah');
+
+  const name = String(formData.get('name') || '').trim();
+  if (!name) throw new Error('Nama aplikasi wajib diisi');
+
+  const url = validatePublicHttpsUrl(String(formData.get('url') || ''));
+  const budget = Number(formData.get('budget') || 0);
+  if (!Number.isFinite(budget) || budget < 0) {
+    throw new Error('Had bajet harian mesti nombor 0 atau lebih');
+  }
+  const category = String(formData.get('category') || '').trim() || null;
+
+  const { error } = await db
+    .from('projects')
+    .update({
+      name,
+      url,
+      toyyibpay_category_code: category,
+      daily_budget_myr: budget,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', projectId);
+  if (error) throw new Error(error.message);
+
+  await audit('owner', 'project_updated', projectId, { name, url, daily_budget_myr: budget });
+  revalidatePath('/');
+}
+
+export async function deleteProject(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  if (!projectId) return;
+
+  const { data: existing } = await db
+    .from('projects')
+    .select('slug, name')
+    .eq('id', projectId)
+    .maybeSingle();
+
+  const { error } = await db.from('projects').delete().eq('id', projectId);
+  if (error) throw new Error(error.message);
+
+  await audit('owner', 'project_deleted', null, {
+    deleted_project_id: projectId,
+    slug: existing?.slug ?? null,
+    name: existing?.name ?? null,
+  });
+  revalidatePath('/');
+}
+
 export async function toggleKillSwitch() {
   const { data } = await db.from('settings').select('value').eq('key', 'global_paused').maybeSingle();
   const next = data?.value !== true;
