@@ -123,6 +123,35 @@ async function onboard(t: Task): Promise<Outcome> {
   };
 }
 
+// Semak semula URL web aplikasi secara berkala (esan ciri baharu / pelan langganan / harga)
+async function siteSync(t: Task): Promise<Outcome> {
+  const p = await getProject(t.project_id);
+  const existing = await getProjectProfile(p.id);
+  let page = '';
+  try {
+    page = await safeFetchPageText(p.url);
+    if (!page) page = '(halaman kosong atau dirender sepenuhnya di pelayar)';
+  } catch (err) {
+    if (err instanceof NonRetryableError) throw err;
+    page = '(halaman tidak dapat dibaca)';
+  }
+
+  const updatedProfile = await ask({
+    projectId: p.id,
+    agent: 'penyelidik',
+    system: SYSTEM_MS,
+    user: `Kemas kini profil produk untuk "${p.name}" (${p.url}) berdasarkan kandungan laman web TERKINI di bawah.\n\nTumpukan perhatian khusus jika ada perubahan ciri baharu, harga, atau pelan pembayaran/langganan bulanan yang baru ditambah.\n\nPROFIL LAMA:\n${(existing?.raw_profile ?? '(tiada)').slice(0, 1500)}\n\nTEKS WEB TERKINI:\n${page}\n\nKeluarkan profil terkini yang ringkas dan tepat (ringkasan produk, ciri utama, status pembayaran/harga jika dinyatakan di laman web, dan pelanggan sasaran).`,
+    maxTokens: 1500,
+  });
+
+  await upsertProjectProfile(p.id, updatedProfile);
+  await audit('worker', 'site_sync_updated', p.id, { url: p.url });
+
+  return {
+    result: { profile: updatedProfile, synced_url: p.url },
+  };
+}
+
 async function research(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const profile = await getProjectProfile(p.id);
@@ -331,6 +360,7 @@ async function publish(t: Task): Promise<Outcome> {
 
 const handlers: Record<string, (t: Task) => Promise<Outcome>> = {
   onboard,
+  site_sync: siteSync,
   research,
   content,
   video_gen: videoGen,

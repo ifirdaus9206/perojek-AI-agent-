@@ -47,13 +47,22 @@ export function ProjectCardActions({
           </form>
         )}
         {project.status === 'active' && (
-          <form action={triggerProjectTask}>
-            <input type="hidden" name="project_id" value={project.id} />
-            <input type="hidden" name="kind" value="content" />
-            <button type="submit" className="btn btn-primary">
-              Jana Skrip Sekarang
-            </button>
-          </form>
+          <>
+            <form action={triggerProjectTask}>
+              <input type="hidden" name="project_id" value={project.id} />
+              <input type="hidden" name="kind" value="content" />
+              <button type="submit" className="btn btn-primary">
+                Jana Skrip Sekarang
+              </button>
+            </form>
+            <form action={triggerProjectTask}>
+              <input type="hidden" name="project_id" value={project.id} />
+              <input type="hidden" name="kind" value="site_sync" />
+              <button type="submit" className="btn" title="Imbas semula laman web aplikasi untuk kesan ciri baharu atau pelan pembayaran">
+                Semak Web Sekarang
+              </button>
+            </form>
+          </>
         )}
         {(project.status === 'active' || project.status === 'paused') && (
           <form action={toggleProjectPause}>

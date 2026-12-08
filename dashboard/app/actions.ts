@@ -93,7 +93,11 @@ export async function decideApproval(formData: FormData) {
   const id = String(formData.get('id') || '').trim();
   if (!id) throw new Error('ID kelulusan tidak sah');
 
-  const decision = String(formData.get('decision')) === 'approved' ? 'approved' : 'rejected';
+  const rawDecision = String(formData.get('decision') || '').trim();
+  if (rawDecision !== 'approved' && rawDecision !== 'rejected') {
+    throw new Error(`Keputusan tidak sah: ${rawDecision}`);
+  }
+  const decision = rawDecision;
   const rejectionReason = String(formData.get('rejection_reason') || '').trim() || null;
   const editedSummary = String(formData.get('edited_summary') || '').trim() || null;
 
@@ -325,6 +329,7 @@ export async function triggerProjectTask(formData: FormData) {
   const kind = String(formData.get('kind') || '').trim();
   const allowed: Record<string, { agent: string; priority: number }> = {
     onboard: { agent: 'orchestrator', priority: 10 },
+    site_sync: { agent: 'penyelidik', priority: 25 },
     research: { agent: 'penyelidik', priority: 45 },
     content: { agent: 'penulis-kandungan', priority: 35 },
     analyze: { agent: 'analisis', priority: 55 },

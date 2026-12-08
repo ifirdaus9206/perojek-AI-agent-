@@ -40,6 +40,7 @@ function formatMyt(iso: string | null | undefined): string {
 
 const TASK_LABELS: Record<string, string> = {
   onboard: 'Pendaftaran Awal (Imbas Web & 10 Idea)',
+  site_sync: 'Semakan Kemas Kini Web Automatik',
   research: 'Penyelidikan Kata Kunci & Komuniti',
   content: 'Penulisan Kapsyen & Skrip Video',
   video_gen: 'Render Video TikTok (FFmpeg PC)',
@@ -244,37 +245,45 @@ export default async function Home() {
                   <video src={videoUrl} controls style={{ width: '100%', maxWidth: 280, borderRadius: 8, marginBottom: 12, display: 'block' }} />
                 )}
                 <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 14, marginBottom: 12 }}>{a.summary}</pre>
-                <form action={decideApproval} style={{ display: 'grid', gap: 10 }}>
-                  <input type="hidden" name="id" value={a.id} />
-                  {(a.kind === 'content' || a.kind === 'video') && (
-                    <div className="field">
-                      <label htmlFor={`edit-${a.id}`}>Sunting Skrip / Kapsyen Sebelum Lulus (Pilihan)</label>
-                      <textarea
-                        id={`edit-${a.id}`}
-                        name="edited_summary"
-                        rows={2}
-                        placeholder="Kosongkan jika mahu guna teks asal di atas"
-                      />
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <form action={decideApproval} style={{ display: 'grid', gap: 8 }}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <input type="hidden" name="decision" value="approved" />
+                    {(a.kind === 'content' || a.kind === 'video') && (
+                      <div className="field">
+                        <label htmlFor={`edit-${a.id}`}>Sunting Skrip / Kapsyen Sebelum Lulus (Pilihan)</label>
+                        <textarea
+                          id={`edit-${a.id}`}
+                          name="edited_summary"
+                          rows={2}
+                          placeholder="Kosongkan jika mahu guna teks asal di atas"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <button type="submit" className="btn btn-success">
+                        {a.kind === 'content'
+                          ? 'Lulus & Render Video (PC)'
+                          : a.kind === 'video'
+                            ? 'Lulus & Hantar ke TikTok'
+                            : 'Lulus'}
+                      </button>
                     </div>
-                  )}
-                  <div className="actions-row">
-                    <button name="decision" value="approved" className="btn btn-success">
-                      {a.kind === 'content'
-                        ? 'Lulus & Render Video (PC)'
-                        : a.kind === 'video'
-                          ? 'Lulus & Hantar ke TikTok'
-                          : 'Lulus'}
-                    </button>
+                  </form>
+
+                  <form action={decideApproval} className="actions-row">
+                    <input type="hidden" name="id" value={a.id} />
+                    <input type="hidden" name="decision" value="rejected" />
                     <input
                       name="rejection_reason"
-                      placeholder="Sebab tolak (pilihan)"
+                      placeholder="Sebab tolak (pilihan — AI tidak akan ulang ayat ini)"
                       style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', flex: 1, minWidth: 160 }}
                     />
-                    <button name="decision" value="rejected" className="btn btn-danger-outline">
+                    <button type="submit" className="btn btn-danger-outline">
                       Tolak
                     </button>
-                  </div>
-                </form>
+                  </form>
+                </div>
               </div>
             );
           })

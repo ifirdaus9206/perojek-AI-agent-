@@ -1,6 +1,7 @@
 import { db } from './db.js';
 
 const SCHEDULE = [
+  { kind: 'site_sync', period: 'day', priority: 25 },
   { kind: 'research', period: 'day', priority: 60 },
   { kind: 'content', period: 'day', priority: 50 },
   { kind: 'payments_check', period: 'hour', priority: 30 },
