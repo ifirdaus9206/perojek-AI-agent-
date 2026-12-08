@@ -35,41 +35,58 @@ function validatePublicHttpsUrl(raw: string): string {
   return parsed.toString();
 }
 
-export async function addProject(formData: FormData) {
-  const slug = String(formData.get('slug') || '').trim().toLowerCase();
-  if (!/^[a-z0-9-]+$/.test(slug)) throw new Error('Slug hanya huruf kecil, nombor dan -');
+export type AddProjectState = { error?: string; ok?: string } | null;
 
-  const url = validatePublicHttpsUrl(String(formData.get('url') || ''));
-  const budget = Number(formData.get('budget') || 0);
-  if (!Number.isFinite(budget) || budget < 0) {
-    throw new Error('Bajet harian mesti nombor 0 atau lebih');
+export async function addProject(_prev: AddProjectState, formData: FormData): Promise<AddProjectState> {
+  try {
+    const slug = String(formData.get('slug') || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '-');
+    if (!/^[a-z0-9-]+$/.test(slug)) {
+      return { error: 'Slug hanya boleh guna huruf kecil, nombor dan sengkang (-).' };
+    }
+
+    let rawUrl = String(formData.get('url') || '').trim();
+    if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+      rawUrl = `https://${rawUrl}`;
+    }
+    const url = validatePublicHttpsUrl(rawUrl);
+
+    const budget = Number(formData.get('budget') || 0);
+    if (!Number.isFinite(budget) || budget < 0) {
+      return { error: 'Bajet harian mesti nombor 0 atau lebih.' };
+    }
+
+    const { data, error } = await db
+      .from('projects')
+      .insert({
+        slug,
+        name: String(formData.get('name') || '').trim() || slug,
+        url,
+        toyyibpay_category_code: String(formData.get('category') || '').trim() || null,
+        secret_env_key: envName('TOYYIBPAY_SECRET_KEY', slug),
+        database_env_key: envName('DATABASE_URL', slug),
+        daily_budget_myr: budget,
+      })
+      .select('id')
+      .single();
+    if (error) return { error: `Gagal simpan projek: ${error.message}` };
+
+    await db.from('tasks').insert({
+      project_id: data.id,
+      agent: 'orchestrator',
+      kind: 'onboard',
+      worker_role: 'cloud',
+      priority: 10,
+      payload: {},
+    });
+    await audit('owner', 'project_added', data.id, { slug, url });
+    revalidatePath('/');
+    return { ok: `Projek "${slug}" berjaya didaftarkan! Ejen sedang menjalankan pendaftaran awal (tunggu ~15 saat & muat semula).` };
+  } catch (err: any) {
+    return { error: err?.message ?? 'Ralat tidak dijangka semasa mendaftar projek.' };
   }
-
-  const { data, error } = await db
-    .from('projects')
-    .insert({
-      slug,
-      name: String(formData.get('name') || '').trim() || slug,
-      url,
-      toyyibpay_category_code: String(formData.get('category') || '').trim() || null,
-      secret_env_key: envName('TOYYIBPAY_SECRET_KEY', slug),
-      database_env_key: envName('DATABASE_URL', slug),
-      daily_budget_myr: budget,
-    })
-    .select('id')
-    .single();
-  if (error) throw new Error(error.message);
-
-  await db.from('tasks').insert({
-    project_id: data.id,
-    agent: 'orchestrator',
-    kind: 'onboard',
-    worker_role: 'cloud',
-    priority: 10,
-    payload: {},
-  });
-  await audit('owner', 'project_added', data.id, { slug, url });
-  revalidatePath('/');
 }
 
 export async function decideApproval(formData: FormData) {

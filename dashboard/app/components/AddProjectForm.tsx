@@ -1,33 +1,45 @@
 'use client';
 
-import { useState } from 'react';
-import { addProject } from '../actions';
+import { useActionState, useState } from 'react';
+import { addProject, type AddProjectState } from '../actions';
 
 export function AddProjectForm() {
+  const [state, formAction, isPending] = useActionState<AddProjectState, FormData>(addProject, null);
   const [slug, setSlug] = useState('');
   const [url, setUrl] = useState('');
   const [budget, setBudget] = useState('10');
 
-  const cleanSlug = slug.trim().toLowerCase();
+  const cleanSlug = slug.trim().toLowerCase().replace(/\s+/g, '-');
   const slugValid = cleanSlug === '' || /^[a-z0-9-]+$/.test(cleanSlug);
-  const urlValid = url.trim() === '' || url.trim().startsWith('https://');
   const budgetValid = budget === '' || (Number.isFinite(Number(budget)) && Number(budget) >= 0);
   const envKeyPreview = cleanSlug
     ? `TOYYIBPAY_SECRET_KEY_${cleanSlug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`
     : '';
 
   return (
-    <form action={addProject} className="card form-grid">
+    <form action={formAction} className="card form-grid">
+      {state?.error && (
+        <div className="form-full" style={{ padding: 10, borderRadius: 6, background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', fontSize: 13 }}>
+          <b>Ralat:</b> {state.error}
+        </div>
+      )}
+      {state?.ok && (
+        <div className="form-full" style={{ padding: 10, borderRadius: 6, background: '#dcfce7', border: '1px solid #86efac', color: '#166534', fontSize: 13 }}>
+          <b>Berjaya!</b> {state.ok}
+        </div>
+      )}
+
       <div className="field">
         <label htmlFor="slug">Slug Projek *</label>
         <input
           id="slug"
           name="slug"
           value={slug}
-          onChange={(e) => setSlug(e.target.value)}
+          onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
           placeholder="cth: snap-stok-ai"
+          autoCapitalize="none"
+          autoCorrect="off"
           required
-          pattern="[a-z0-9-]+"
         />
         <span className="help">
           Huruf kecil, nombor dan sengkang (-) sahaja.
@@ -51,15 +63,17 @@ export function AddProjectForm() {
         <input
           id="url"
           name="url"
-          type="url"
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://aplikasi-anda.vercel.app"
           required
         />
         <span className="help">
-          Mesti bermula dengan <code>https://</code> dan boleh dicapai secara awam.
-          {!urlValid && <b style={{ color: '#dc2626' }}> Mesti bermula dengan https://</b>}
+          Mesti bermula dengan <code>https://</code> (jika tertinggal, sistem akan tambah automatik).
         </span>
       </div>
 
@@ -94,9 +108,9 @@ export function AddProjectForm() {
           type="submit"
           className="btn btn-primary"
           style={{ width: '100%' }}
-          disabled={!slugValid || !urlValid || !budgetValid}
+          disabled={isPending || !slugValid || !budgetValid}
         >
-          Daftar Aplikasi &amp; Mula Pendaftaran Awal
+          {isPending ? 'Mendaftar Aplikasi...' : 'Daftar Aplikasi & Mula Pendaftaran Awal'}
         </button>
       </div>
     </form>
