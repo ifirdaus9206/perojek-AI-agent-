@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { db, getProject, getProjectProfile, upsertProjectProfile, audit, Task } from './db.js';
 import { ask } from './llm.js';
 import { fetchRecentPayments } from './toyyibpay.js';
@@ -12,7 +13,7 @@ export type Outcome = {
 };
 
 const SYSTEM_MS =
-  'Anda ialah ahli pasukan pemasaran untuk pemilik app kecil di Malaysia. Jawab dalam Bahasa Melayu yang jelas dan ringkas. Jangan reka angka, harga, atau dakwaan yang tidak ada dalam bahan yang diberikan.';
+  'Anda ialah ahli pasukan pemasaran di Malaysia. WAJIB jawab dalam Bahasa Malaysia tulen yang santai, jelas dan semula jadi (JANGAN guna perkataan Indonesia seperti "bikin", "banget", "kamu", "nggak", atau bahasa Inggeris penuh). Jangan reka angka, harga, atau dakwaan yang tidak ada dalam bahan yang diberikan.';
 
 const MAX_HTML_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -124,6 +125,7 @@ async function onboard(t: Task): Promise<Outcome> {
 }
 
 // Semak semula URL web aplikasi secara berkala (esan ciri baharu / pelan langganan / harga)
+// Hanya panggil AI untuk kemas kini profil jika kandungan laman web benar-benar berubah (jimat token)
 async function siteSync(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const existing = await getProjectProfile(p.id);
@@ -136,6 +138,19 @@ async function siteSync(t: Task): Promise<Outcome> {
     page = '(halaman tidak dapat dibaca)';
   }
 
+  const pageHash = crypto.createHash('sha256').update(page).digest('hex').slice(0, 16);
+  const prevHash = existing?.verified_facts?.page_hash;
+
+  if (prevHash && prevHash === pageHash && existing?.raw_profile) {
+    return {
+      result: {
+        changed: false,
+        synced_url: p.url,
+        message: 'Tiada perubahan dikesan pada laman web — profil sedia ada dikekalkan.',
+      },
+    };
+  }
+
   const updatedProfile = await ask({
     projectId: p.id,
     agent: 'penyelidik',
@@ -144,11 +159,16 @@ async function siteSync(t: Task): Promise<Outcome> {
     maxTokens: 1500,
   });
 
-  await upsertProjectProfile(p.id, updatedProfile);
-  await audit('worker', 'site_sync_updated', p.id, { url: p.url });
+  await db.from('project_profiles').upsert({
+    project_id: p.id,
+    raw_profile: updatedProfile,
+    verified_facts: { ...(existing?.verified_facts ?? {}), page_hash: pageHash, last_checked: new Date().toISOString() },
+    updated_at: new Date().toISOString(),
+  });
+  await audit('worker', 'site_sync_updated', p.id, { url: p.url, changed: true, page_hash: pageHash });
 
   return {
-    result: { profile: updatedProfile, synced_url: p.url },
+    result: { changed: true, profile: updatedProfile, synced_url: p.url },
   };
 }
 
