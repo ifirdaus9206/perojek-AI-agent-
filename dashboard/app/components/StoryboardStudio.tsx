@@ -15,6 +15,7 @@ export type StoryboardScene = {
 export type StoryboardData = {
   deep_summary?: string;
   creative_idea?: string;
+  play_store_url?: string | null;
   scenes?: StoryboardScene[];
   captured_at?: string;
 } | null;
