@@ -3,9 +3,8 @@ import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
-import { db, Project } from './db.js';
+import { db, getProjectProfile, Project } from './db.js';
 import { NonRetryableError } from './errors.js';
-import { recordAppDemoVideo } from './screenRecord.js';
 import { fetchPexelsPortraitVideo } from './pexels.js';
 
 const execFileAsync = promisify(execFile);
@@ -249,23 +248,23 @@ export async function renderTikTokVideo(opts: {
   const hasLogo = await fs.access(logoPath).then(() => true).catch(() => false);
 
   try {
-    // 1. Guna susunan papan cerita khas pengguna (jika ada), atau bina automatik 4 babak + rakam demo skrin
+    // Semak jika projek ada pautan Google Play Store (sama ada URL projek atau dikesan di laman web)
+    const profile = await getProjectProfile(opts.project.id);
+    const playStoreUrl: string | null =
+      opts.project.url.includes('play.google.com')
+        ? opts.project.url
+        : (profile?.verified_facts?.play_store_url ?? null);
+
+    // 1. Guna 4 babak cerita susunan pengguna (jika ada), atau bina cerita 4 babak baharu (TIADA skrin app!)
     const hasCustom = Array.isArray(opts.customScenes) && opts.customScenes.length > 0;
-    const [scenes, appDemoVideo] = hasCustom
-      ? [
-          opts.customScenes!.map((s) => ({
-            narration_ms: String(s.narration_ms || '').trim(),
-            pexels_query: 'small business owner smartphone',
-            visual_prompt: String(s.visual_prompt || '').trim(),
-            image_url: s.image_url,
-            is_app_demo: false,
-          })),
-          null,
-        ]
-      : await Promise.all([
-          buildStoryboard(ai, opts.project, opts.script),
-          recordAppDemoVideo(opts.project.url, tmpDir, 6),
-        ]);
+    const scenes = hasCustom
+      ? opts.customScenes!.map((s) => ({
+          narration_ms: String(s.narration_ms || '').trim(),
+          pexels_query: 'malaysian small business owner smartphone',
+          visual_prompt: String(s.visual_prompt || '').trim(),
+          image_url: s.image_url,
+        }))
+      : await buildStoryboard(ai, opts.project, opts.script);
 
     const clipPaths: string[] = [];
 
@@ -276,7 +275,7 @@ export async function renderTikTokVideo(opts: {
       const wavPath = path.join(tmpDir, `scene-${i + 1}.wav`);
       const clipPath = path.join(tmpDir, `clip-${i + 1}.mp4`);
 
-      // Jika babak datang daripada Studio Gambar pengguna (image_url), muat turun gambar tersebut terus!
+      // Muat turun imej cerita babak yang diluluskan pengguna (jika ada)
       let downloadedCustomImg = false;
       if (scene.image_url && scene.image_url.startsWith('https://')) {
         try {
@@ -290,58 +289,49 @@ export async function renderTikTokVideo(opts: {
         }
       }
 
-      // Pilih sumber visual bergerak: gambar susunan pengguna -> demo app Playwright -> Pexels HD -> Gemini Image
-      const useDemoClip = !downloadedCustomImg && Boolean(scene.is_app_demo && appDemoVideo);
       const [hasPexels, hasAudio] = await Promise.all([
-        downloadedCustomImg || useDemoClip
-          ? Promise.resolve(false)
-          : fetchPexelsPortraitVideo(scene.pexels_query, brollPath),
+        downloadedCustomImg ? Promise.resolve(false) : fetchPexelsPortraitVideo(scene.pexels_query, brollPath),
         generateMalayTts(ai, scene.narration_ms, wavPath),
       ]);
 
       const hasImg =
-        downloadedCustomImg ||
-        (!useDemoClip && !hasPexels ? await generateSceneImage(ai, scene.visual_prompt, imgPath) : false);
-      const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 4.5;
+        downloadedCustomImg || (!hasPexels ? await generateSceneImage(ai, scene.visual_prompt, imgPath) : false);
+      const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 4.0;
       const frames = Math.max(60, Math.round(durationSec * 30));
 
-      // Sari kata dinamik 3 patah perkataan + tajuk atas + CTA pautan pada babak akhir
+      // Sari kata dinamik 3 patah perkataan + tajuk atas + hujung video (pautan projek & lencana Google Play jika ada)
       const overlayFilters: string[] = [
         ...buildDynamicSubtitleFilters(scene.narration_ms, durationSec, fontArg),
         `drawbox=x=40:y=80:w=740:h=74:color=black@0.55:t=fill`,
         `drawtext=${fontArg}text='${escapeDrawtext(opts.project.name.slice(0, 26))}':fontcolor=white:fontsize=34:x=70:y=98`,
       ];
-      if (useDemoClip) {
-        overlayFilters.push(
-          `drawbox=x=40:y=168:w=360:h=54:color=#16a34a@0.9:t=fill`,
-          `drawtext=${fontArg}text='DEMO APLIKASI SEBENAR':fontcolor=white:fontsize=26:x=60:y=181`
-        );
-      }
+
       if (i === scenes.length - 1) {
-        overlayFilters.push(
-          `drawbox=x=60:y=1640:w=960:h=96:color=#0284c7@0.92:t=fill`,
-          `drawtext=${fontArg}text='KLIK PAUTAN DI BIO SEKARANG!':fontcolor=white:fontsize=42:x=(w-text_w)/2:y=1668`,
-          `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url)}':fontcolor=#e0f2fe:fontsize=26:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1760`
-        );
+        if (playStoreUrl) {
+          // Lencana Google Play Store rasmi gaya gelap + pautan terus ke aplikasi
+          overlayFilters.push(
+            `drawbox=x=210:y=1535:w=660:h=110:color=black@0.92:t=fill`,
+            `drawbox=x=210:y=1535:w=660:h=110:color=white@0.85:t=3`,
+            `drawtext=${fontArg}text='DAPATKAN DI':fontcolor=#cbd5e1:fontsize=24:x=(w-text_w)/2:y=1552`,
+            `drawtext=${fontArg}text='Google Play':fontcolor=#4ade80:fontsize=46:x=(w-text_w)/2:y=1582`,
+            `drawbox=x=50:y=1665:w=980:h=110:color=#0284c7@0.92:t=fill`,
+            `drawtext=${fontArg}text='TEKAN PAUTAN UNTUK TERUS MASUK:':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1682`,
+            `drawtext=${fontArg}text='${escapeDrawtext(playStoreUrl.slice(0, 56))}':fontcolor=#fef08a:fontsize=24:x=(w-text_w)/2:y=1726`
+          );
+        } else {
+          // Paparan pautan projek yang jelas di hujung video
+          overlayFilters.push(
+            `drawbox=x=50:y=1610:w=980:h=150:color=#0284c7@0.92:t=fill`,
+            `drawtext=${fontArg}text='TEKAN PAUTAN DI BIO / LAYARI:':fontcolor=white:fontsize=36:x=(w-text_w)/2:y=1635`,
+            `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url.slice(0, 56))}':fontcolor=#fef08a:fontsize=26:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1695`
+          );
+        }
       }
 
       const overlayChain = overlayFilters.join(',');
       let args: string[];
 
-      if (useDemoClip && appDemoVideo) {
-        // Video demo skrin bergerak sebenar daripada Playwright
-        args = [
-          '-y',
-          '-stream_loop', '-1', '-i', appDemoVideo,
-          ...(hasAudio ? ['-i', wavPath] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']),
-          '-vf', `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,${overlayChain}`,
-          '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
-          '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '128k',
-          '-t', durationSec.toFixed(2),
-          clipPath,
-        ];
-      } else if (hasPexels) {
-        // Video B-Roll HD bergerak sebenar daripada Pexels
+      if (hasPexels) {
         args = [
           '-y',
           '-stream_loop', '-1', '-i', brollPath,
@@ -353,7 +343,6 @@ export async function renderTikTokVideo(opts: {
           clipPath,
         ];
       } else if (hasImg) {
-        // Imej filem sinematik Gemini + kesan gerak Ken Burns
         const kenBurns = `scale=1280:2276:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0014,1.14)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30,${overlayChain}`;
         args = [
           '-y',

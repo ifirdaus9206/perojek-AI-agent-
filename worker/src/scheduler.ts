@@ -1,11 +1,12 @@
 import { db } from './db.js';
 
 const SCHEDULE = [
-  { kind: 'site_sync', period: 'day', priority: 25 },
-  { kind: 'research', period: 'day', priority: 60 },
-  { kind: 'content', period: 'day', priority: 50 },
-  { kind: 'payments_check', period: 'hour', priority: 30 },
-  { kind: 'analyze', period: 'day', priority: 70 },
+  { kind: 'site_sync', period: 'day', priority: 25, workerRole: 'cloud' },
+  { kind: 'capture_app', period: 'day', priority: 40, workerRole: 'pc-video' },
+  { kind: 'research', period: 'day', priority: 60, workerRole: 'cloud' },
+  { kind: 'content', period: 'day', priority: 50, workerRole: 'cloud' },
+  { kind: 'payments_check', period: 'hour', priority: 30, workerRole: 'cloud' },
+  { kind: 'analyze', period: 'day', priority: 70, workerRole: 'cloud' },
 ] as const;
 
 function periodKey(period: 'day' | 'hour', timeZone = 'Asia/Kuala_Lumpur'): string {
@@ -48,7 +49,7 @@ export async function schedule() {
         project_id: p.id,
         agent: s.kind,
         kind: s.kind,
-        worker_role: 'cloud',
+        worker_role: s.workerRole,
         priority: s.priority,
         dedupe_key: dedupeKey,
         payload: { dedupe: dedupeKey },

@@ -90,7 +90,7 @@ export function StoryboardStudio({
           disabled={pending}
           onClick={handleCapture}
         >
-          {pending ? 'Memproses...' : 'Ambil Gambar & Analisis App (PC)'}
+          {pending ? 'Memproses...' : 'Jana 4 Babak Cerita Baharu (PC)'}
         </button>
       </div>
 
