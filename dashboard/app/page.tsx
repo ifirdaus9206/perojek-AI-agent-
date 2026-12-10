@@ -42,7 +42,7 @@ export default async function Home() {
     db.from('settings').select('key, value').in('key', ['global_paused', 'worker_heartbeat_cloud', 'worker_heartbeat_pc_video', 'worker_heartbeat']),
     db.from('usage').select('project_id, tokens_in, tokens_out, created_at').gte('created_at', start30dIso),
     db.from('tasks').select('id, project_id, agent, kind, worker_role, status, error, result, updated_at, projects(name)').order('updated_at', { ascending: false }).limit(40),
-    db.from('content_assets').select('id, project_id, video_url, caption, status, created_at').not('video_url', 'is', null).order('created_at', { ascending: false }).limit(30),
+    db.from('content_assets').select('id, project_id, video_url, caption, claim_warnings, status, created_at').not('video_url', 'is', null).order('created_at', { ascending: false }).limit(30),
     db.from('audit_log').select('id, actor, action, created_at, detail').order('created_at', { ascending: false }).limit(12),
     db.from('project_profiles').select('project_id, verified_facts'),
   ]);

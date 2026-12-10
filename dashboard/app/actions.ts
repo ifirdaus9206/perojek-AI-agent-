@@ -225,33 +225,77 @@ export async function decideApproval(formData: FormData) {
     }
 
     if (appr.kind === 'video') {
-      // Video diluluskan pemilik: hantar tugas 'publish' ke Railway Cloud Worker untuk TikTok
+      // Video diluluskan pemilik: JANGAN hantar ke TikTok lagi — simpan & susun mengikut Hari 1, Hari 2, ... dalam fail projek!
       const { data: asset } = await db
         .from('content_assets')
-        .select('id, caption, video_url')
+        .select('id, caption, script, video_url')
         .eq('approval_id', id)
         .maybeSingle();
+
+      // Kira nombor hari seterusnya untuk projek ini (Hari 1, Hari 2, Hari 3, ...)
+      const { count: approvedCount } = await db
+        .from('content_assets')
+        .select('id', { count: 'exact', head: true })
+        .eq('project_id', appr.project_id)
+        .eq('status', 'approved');
+      const dayNumber = (approvedCount ?? 0) + 1;
+
+      const { data: prof } = await db
+        .from('project_profiles')
+        .select('verified_facts')
+        .eq('project_id', appr.project_id)
+        .maybeSingle();
+
+      const facts = (prof?.verified_facts as any) ?? {};
+      const scenes: any[] = Array.isArray(facts?.storyboard?.scenes) ? facts.storyboard.scenes : [];
+      const sceneImageUrls = scenes.map((s: any) => s.image_url).filter(Boolean);
+
+      const finalCaption = `[HARI ${dayNumber}] ${(editedSummary ?? asset?.caption ?? '').replace(/^\[HARI \d+\]\s*/i, '')}`.trim();
 
       if (asset?.id) {
         await db
           .from('content_assets')
-          .update({ status: 'approved', updated_at: now })
+          .update({
+            status: 'approved',
+            caption: finalCaption,
+            claim_warnings: sceneImageUrls, // Simpan pautan imej babak hari ini untuk paparan galeri Hari N
+            updated_at: now,
+          })
           .eq('id', asset.id);
       }
 
+      // Kosongkan scenes lama daripada storyboard aktif & simpan ayat lepas supaya imej & ayat SAMA tidak pernah diulang!
+      const pastScripts: string[] = Array.isArray(facts.past_scripts) ? facts.past_scripts.slice(-10) : [];
+      const openingLine = scenes[0]?.narration_ms || asset?.script?.slice(0, 120) || '';
+      const nextScripts = openingLine ? [...pastScripts, openingLine].slice(-12) : pastScripts;
+
+      await db
+        .from('project_profiles')
+        .update({
+          verified_facts: {
+            ...facts,
+            past_scripts: nextScripts,
+            storyboard: { ...(facts.storyboard ?? {}), scenes: [] },
+          },
+          updated_at: now,
+        })
+        .eq('project_id', appr.project_id);
+
+      // Hantar tugas 'archive_day' ke PC untuk susun fail ke folder projects/<slug>/Hari-<N>/
       await db.from('tasks').insert({
         project_id: appr.project_id,
-        agent: 'pengurus-sosial',
-        kind: 'publish',
-        worker_role: 'cloud',
-        priority: 20,
-        dedupe_key: `publish:${id}`,
+        agent: 'studio-video',
+        kind: 'archive_day',
+        worker_role: 'pc-video',
+        priority: 15,
+        dedupe_key: `archive_day:${id}`,
         payload: {
-          approval_id: id,
-          source_task_id: appr.task_id,
+          day_number: dayNumber,
           asset_id: asset?.id ?? null,
-          caption: editedSummary ?? asset?.caption ?? '',
           video_url: asset?.video_url ?? '',
+          image_urls: sceneImageUrls,
+          caption: finalCaption,
+          script: asset?.script ?? '',
         },
       });
     }

@@ -97,16 +97,23 @@ export async function captureAndAnalyzeApp(project: Project): Promise<AppCapture
     .maybeSingle();
 
   const pastThemes: string[] = Array.isArray((existing?.verified_facts as any)?.past_themes)
-    ? (existing!.verified_facts as any).past_themes.slice(-7)
+    ? (existing!.verified_facts as any).past_themes.slice(-10)
+    : [];
+  const pastScripts: string[] = Array.isArray((existing?.verified_facts as any)?.past_scripts)
+    ? (existing!.verified_facts as any).past_scripts.slice(-10)
     : [];
 
   const ai = new GoogleGenAI({ apiKey });
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const imageModel = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
 
-  const avoidThemesText = pastThemes.length
-    ? `\n\nTEMA CERITA YANG SUDAH DIGUNAKAN SEBELUM INI (WAJIB CIPTA CERITA YANG BERBEZA HARI INI):\n${pastThemes.map((t, i) => `${i + 1}) ${t}`).join('\n')}`
-    : '';
+  const avoidThemesText =
+    pastThemes.length || pastScripts.length
+      ? `\n\nTEMA & AYAT YANG SUDAH DIGUNAKAN SEBELUM INI (WAJIB CIPTA WATAK, LOKASI, MASALAH, AYAT & IMEJ YANG 100% BERLAINAN — JANGAN ULANG!):\n${[
+          ...pastThemes.map((t, i) => `Tema ${i + 1}: ${t}`),
+          ...pastScripts.map((s, i) => `Ayat lepas ${i + 1}: ${s}`),
+        ].join('\n')}`
+      : '';
 
   const playStoreNote = playStoreUrl
     ? `Aplikasi ini tersedia di Google Play Store (${playStoreUrl}). Babak 4 boleh sebut "Muat turun di Google Play atau klik pautan di bawah!".`

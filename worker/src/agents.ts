@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { db, getProject, getProjectProfile, upsertProjectProfile, audit, Task } from './db.js';
 import { ask } from './llm.js';
 import { fetchRecentPayments } from './toyyibpay.js';
@@ -370,6 +372,52 @@ async function analyze(t: Task): Promise<Outcome> {
   return { result: { last_24h: summary } };
 }
 
+// PC Studio: Susun video + imej babak + kapsyen yang diluluskan ke dalam folder projek mengikut Hari 1, Hari 2, ...
+async function archiveDay(t: Task): Promise<Outcome> {
+  const p = await getProject(t.project_id);
+  const dayNum = Number(t.payload?.day_number ?? 1);
+  const videoUrl = String(t.payload?.video_url ?? '');
+  const imageUrls: string[] = Array.isArray(t.payload?.image_urls) ? t.payload.image_urls : [];
+  const caption = String(t.payload?.caption ?? '');
+  const script = String(t.payload?.script ?? '');
+
+  const dayDir = path.resolve(process.cwd(), 'output', 'projects', p.slug, `Hari-${dayNum}`);
+  await fs.mkdir(dayDir, { recursive: true });
+
+  const savedFiles: string[] = [];
+
+  if (videoUrl && videoUrl.startsWith('https://')) {
+    const res = await fetch(videoUrl, { signal: AbortSignal.timeout(30_000) });
+    if (res.ok) {
+      const vp = path.join(dayDir, `Hari-${dayNum}-video.mp4`);
+      await fs.writeFile(vp, Buffer.from(await res.arrayBuffer()));
+      savedFiles.push(vp);
+    }
+  }
+
+  for (let i = 0; i < imageUrls.length; i++) {
+    const imgUrl = imageUrls[i];
+    if (!imgUrl?.startsWith('https://')) continue;
+    const res = await fetch(imgUrl, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (res?.ok) {
+      const ip = path.join(dayDir, `Hari-${dayNum}-babak-${i + 1}.jpg`);
+      await fs.writeFile(ip, Buffer.from(await res.arrayBuffer()));
+      savedFiles.push(ip);
+    }
+  }
+
+  const infoPath = path.join(dayDir, `Hari-${dayNum}-kapsyen.txt`);
+  await fs.writeFile(
+    infoPath,
+    `PROJEK: ${p.name} (${p.slug})\nHARI: Hari ${dayNum}\nPAUTAN: ${p.url}\nTARIKH: ${new Date().toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur' })}\n\nKAPSYEN:\n${caption}\n\nSKRIP:\n${script}\n`,
+    'utf8'
+  );
+  savedFiles.push(infoPath);
+
+  await audit('worker', 'day_archived', p.id, { day_number: dayNum, folder: dayDir, files_count: savedFiles.length });
+  return { result: { day_number: dayNum, folder: dayDir, files: savedFiles } };
+}
+
 async function publish(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const assetId = String(t.payload?.asset_id ?? '');
@@ -417,6 +465,7 @@ const handlers: Record<string, (t: Task) => Promise<Outcome>> = {
   onboard,
   site_sync: siteSync,
   capture_app: captureApp,
+  archive_day: archiveDay,
   research,
   content,
   video_gen: videoGen,

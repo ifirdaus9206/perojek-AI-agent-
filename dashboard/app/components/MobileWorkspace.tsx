@@ -19,6 +19,7 @@ const TASK_LABELS: Record<string, string> = {
   onboard: 'Pendaftaran Awal',
   site_sync: 'Semakan Web Automatik',
   capture_app: 'Jana 2 Babak Cerita 16s (PC)',
+  archive_day: 'Simpan ke Fail Hari Projek (PC)',
   research: 'Penyelidikan Pasaran',
   content: 'Penulisan Skrip & Kapsyen',
   video_gen: 'Render Video TikTok (PC)',
@@ -292,7 +293,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
                             : a.kind === 'content'
                               ? 'Lulus & Render Video (PC)'
                               : a.kind === 'video'
-                                ? 'Lulus & Hantar ke TikTok'
+                                ? 'Lulus & Simpan ke Fail Projek (Susun Hari)'
                                 : 'Lulus'}
                         </button>
                       </form>
@@ -340,30 +341,57 @@ export function MobileWorkspace(props: WorkspaceProps) {
             </div>
           </div>
 
-          {/* BAHAGIAN VIDEO SIAP + BUTANG PADAM VIDEO */}
+          {/* BAHAGIAN VIDEO SIAP + SUSUNAN HARI 1, HARI 2, ... + BUTANG PADAM VIDEO */}
           {(mediaFilter === 'all' || mediaFilter === 'videos') && (
             <div style={{ marginBottom: 16 }}>
-              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#334155' }}>Video Siap ({projVideos.length})</h3>
+              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#334155' }}>
+                Fail Video Projek ({projVideos.length})
+              </h3>
               {projVideos.length ? (
                 <div className="media-grid">
-                  {projVideos.map((v) => (
-                    <div key={v.id} className="card" style={{ marginBottom: 0, padding: 10 }}>
-                      <video
-                        src={v.video_url}
-                        controls
-                        style={{ width: '100%', aspectRatio: '9 / 16', borderRadius: 8, background: '#000', display: 'block', marginBottom: 8 }}
-                      />
-                      <div className="help" style={{ marginBottom: 6 }}>
-                        {formatMyt(v.created_at)} · <b>{v.status}</b>
+                  {projVideos.map((v) => {
+                    const dayMatch = String(v.caption || '').match(/^\[(HARI \d+)\]/i);
+                    const dayLabel = dayMatch ? dayMatch[1] : v.status === 'approved' ? 'Diluluskan' : 'Draf';
+                    const archivedImgs: string[] = Array.isArray(v.claim_warnings)
+                      ? v.claim_warnings.filter((u: any) => typeof u === 'string' && u.startsWith('https://'))
+                      : [];
+                    return (
+                      <div key={v.id} className="card" style={{ marginBottom: 0, padding: 10 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <span className={dayMatch ? 'badge badge-green' : 'badge badge-slate'}>{dayLabel}</span>
+                          <span className="help">{formatMyt(v.created_at).split(',')[0]}</span>
+                        </div>
+                        <video
+                          src={v.video_url}
+                          controls
+                          style={{ width: '100%', aspectRatio: '9 / 16', borderRadius: 8, background: '#000', display: 'block', marginBottom: 8 }}
+                        />
+                        {archivedImgs.length > 0 && (
+                          <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                            {archivedImgs.slice(0, 2).map((iu, idx) => (
+                              <img
+                                key={iu}
+                                src={iu}
+                                alt={`Babak ${idx + 1}`}
+                                style={{ width: '50%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        {dayMatch && activeProject && (
+                          <div className="help" style={{ marginBottom: 6, wordBreak: 'break-all' }}>
+                            Fail PC: <code>projects/{activeProject.slug}/{dayLabel.replace(/\s+/g, '-')}/</code>
+                          </div>
+                        )}
+                        <form action={deleteVideoAsset}>
+                          <input type="hidden" name="asset_id" value={v.id} />
+                          <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                            Padam Video
+                          </button>
+                        </form>
                       </div>
-                      <form action={deleteVideoAsset}>
-                        <input type="hidden" name="asset_id" value={v.id} />
-                        <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
-                          Padam Video
-                        </button>
-                      </form>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="card"><span className="help">Belum ada video untuk projek ini.</span></div>
