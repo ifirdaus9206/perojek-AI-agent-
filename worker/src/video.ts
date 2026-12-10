@@ -184,13 +184,16 @@ async function generateSceneImage(ai: GoogleGenAI, visualPrompt: string, imgPath
   }
 }
 
-// 3. Suara latar Bahasa Malaysia semula jadi (Gemini TTS)
+// 3. Suara latar Bahasa Malaysia semula jadi (Gemini TTS — BACA TEPAT AYAT SAHAJA, TIADA MERAPU)
 async function generateMalayTts(ai: GoogleGenAI, narrationMs: string, wavPath: string): Promise<boolean> {
   try {
+    const cleanText = narrationMs.replace(/["*#`]/g, '').replace(/\s+/g, ' ').trim();
     const res = await ai.models.generateContent({
       model: TTS_MODEL,
-      contents: `Bacakan ayat ini dengan nada mesra, yakin, bertenaga dan semula jadi dalam loghat Bahasa Malaysia standard (bukan loghat Indonesia): "${narrationMs}"`,
+      contents: cleanText,
       config: {
+        systemInstruction:
+          'Read ONLY the exact Bahasa Malaysia text provided by the user verbatim, in a clear, friendly, energetic Malaysian Malay accent. Do NOT add greetings, commentary, explanations, or any extra words.',
         responseModalities: ['AUDIO'],
         speechConfig: {
           voiceConfig: {

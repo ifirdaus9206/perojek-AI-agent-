@@ -102,9 +102,31 @@ export async function captureAndAnalyzeApp(project: Project): Promise<AppCapture
     throw new NonRetryableError('Gagal muat naik gambar skrin app ke bucket Supabase Storage "videos"');
   }
 
-  // Analisis mendalam fungsi app & bina cadangan 4 babak cerita Bahasa Malaysia untuk setiap gambar
   const ai = new GoogleGenAI({ apiKey });
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const imageModel = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
+
+  async function generateAndUploadStoryImage(visualPrompt: string, suffix: string): Promise<string | null> {
+    try {
+      const imgRes = await ai.models.generateContent({
+        model: imageModel,
+        contents: `Vertical 9:16 photorealistic cinematic movie still in Malaysia: ${visualPrompt}. Warm realistic lighting, authentic Malaysian look, strictly NO text, NO words, NO watermark.`,
+        config: { responseModalities: ['IMAGE'] },
+      });
+      const part = imgRes.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData?.data);
+      if (!part?.inlineData?.data) return null;
+      const buf = Buffer.from(part.inlineData.data, 'base64');
+      const storagePath = `${project.slug}/screens/${Date.now()}-${suffix}.jpg`;
+      const { error: upErr } = await db.storage
+        .from('videos')
+        .upload(storagePath, buf, { contentType: 'image/jpeg', upsert: true });
+      if (upErr) return null;
+      return db.storage.from('videos').getPublicUrl(storagePath).data?.publicUrl ?? null;
+    } catch (err) {
+      console.warn(`Gagal jana imej cerita (${suffix}):`, err);
+      return null;
+    }
+  }
 
   const prompt = `Anda ialah pakar produk dan pengarah iklan video cerita pendek TikTok untuk PASARAN MALAYSIA.
 LIHAT 4 GAMBAR SKRIN SEBENAR APLIKASI "${project.name}" (${project.url}) yang dilampirkan bersama teks laman web di bawah.
@@ -162,24 +184,59 @@ Pulangkan HANYA JSON sah tanpa markdown:
     // guna fallback
   }
 
-  const scenes: StoryboardCard[] = uploadedUrls.map((imgUrl, idx) => {
-    const s = parsedScenes[idx] ?? {};
-    return {
-      id: `scene-${Date.now()}-${idx + 1}`,
-      title: String(s.title || `Babak ${idx + 1}`),
-      image_url: imgUrl,
-      narration_ms: String(
-        s.narration_ms ||
-          (idx === 0
-            ? `Penat hadapi masalah bisnes setiap hari? Cuba ${project.name} sekarang!`
-            : idx === uploadedUrls.length - 1
-              ? `Mudah, pantas dan terus siap. Klik pautan di bio sekarang!`
-              : `Tengok paparan sebenar ${project.name} yang bantu selesaikan kerja anda.`)
-      ),
-      visual_prompt: String(s.visual_prompt || `Paparan skrin ${idx + 1} aplikasi ${project.name}`),
+  // Babak 1 & 4: Jana imej cerita AI sebenar mengikut prompt (peniaga stres -> peniaga berjaya)
+  // Babak 2 & 3: Guna tangkapan skrin sebenar dari dalam aplikasi anda!
+  const s0 = parsedScenes[0] ?? {};
+  const s1 = parsedScenes[1] ?? {};
+  const s2 = parsedScenes[2] ?? {};
+  const s3 = parsedScenes[3] ?? {};
+
+  const [storyImg1, storyImg4] = await Promise.all([
+    generateAndUploadStoryImage(
+      String(s0.visual_prompt || `Stressed young Malaysian online seller looking at phone beside messy parcels`),
+      'story-babak1'
+    ),
+    generateAndUploadStoryImage(
+      String(s3.visual_prompt || `Happy successful Malaysian entrepreneur smiling at phone sales notification in bright modern room`),
+      'story-babak4'
+    ),
+  ]);
+
+  const nowTs = Date.now();
+  const scenes: StoryboardCard[] = [
+    {
+      id: `scene-${nowTs}-1`,
+      title: String(s0.title || 'Babak 1: Hook Masalah (Imej Cerita AI)'),
+      image_url: storyImg1 || uploadedUrls[0],
+      narration_ms: String(s0.narration_ms || `Penat buat video TikTok tiap hari tapi jualan tetap tak masuk?`),
+      visual_prompt: String(s0.visual_prompt || `Peniaga online Malaysia stres hadap telefon dan produk berselerak`),
+      source: storyImg1 ? 'ai_image' : 'app_screenshot',
+    },
+    {
+      id: `scene-${nowTs}-2`,
+      title: String(s1.title || 'Babak 2: Paparan Utama Aplikasi'),
+      image_url: uploadedUrls[0],
+      narration_ms: String(s1.narration_ms || `Gunakan ${project.name}, semuanya tersusun dan pantas di satu tempat.`),
+      visual_prompt: String(s1.visual_prompt || `Paparan skrin utama aplikasi ${project.name}`),
       source: 'app_screenshot',
-    };
-  });
+    },
+    {
+      id: `scene-${nowTs}-3`,
+      title: String(s2.title || 'Babak 3: Ciri & Penyelesaian Dalam App'),
+      image_url: uploadedUrls[1] || uploadedUrls[0],
+      narration_ms: String(s2.narration_ms || `Jimat masa setiap hari dan terus tingkatkan jualan tanpa pening kepala.`),
+      visual_prompt: String(s2.visual_prompt || `Paparan modul dan ciri utama dalam ${project.name}`),
+      source: 'app_screenshot',
+    },
+    {
+      id: `scene-${nowTs}-4`,
+      title: String(s3.title || 'Babak 4: Hasil & Ajakan Beli (Imej Cerita AI)'),
+      image_url: storyImg4 || uploadedUrls[uploadedUrls.length - 1],
+      narration_ms: String(s3.narration_ms || `Nak cuba sendiri hari ini? Klik pautan di bio sekarang!`),
+      visual_prompt: String(s3.visual_prompt || `Peniaga Malaysia tersenyum puas melihat jualan masuk di telefon`),
+      source: storyImg4 ? 'ai_image' : 'app_screenshot',
+    },
+  ];
 
   const result: AppCaptureResult = {
     deep_summary: deepSummary,
