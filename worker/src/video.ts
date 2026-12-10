@@ -192,8 +192,6 @@ async function generateMalayTts(ai: GoogleGenAI, narrationMs: string, wavPath: s
       model: TTS_MODEL,
       contents: cleanText,
       config: {
-        systemInstruction:
-          'Read ONLY the exact Bahasa Malaysia text provided by the user verbatim, in a clear, friendly, energetic Malaysian Malay accent. Do NOT add greetings, commentary, explanations, or any extra words.',
         responseModalities: ['AUDIO'],
         speechConfig: {
           voiceConfig: {
