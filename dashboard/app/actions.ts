@@ -7,6 +7,20 @@ import { audit } from '@/lib/audit';
 const envName = (prefix: string, slug: string) =>
   `${prefix}_${slug.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
 
+async function removeStorageUrls(urls: string[]): Promise<void> {
+  const marker = '/storage/v1/object/public/videos/';
+  const paths = urls
+    .map((u) => {
+      const idx = u.indexOf(marker);
+      return idx >= 0 ? decodeURIComponent(u.slice(idx + marker.length).split('?')[0]) : null;
+    })
+    .filter((p): p is string => Boolean(p));
+
+  if (paths.length) {
+    await db.storage.from('videos').remove(paths).catch(() => {});
+  }
+}
+
 function validatePublicHttpsUrl(raw: string): string {
   let parsed: URL;
   try {
@@ -112,7 +126,7 @@ export async function decideApproval(formData: FormData) {
     })
     .eq('id', id)
     .eq('decision', 'pending')
-    .select('task_id, project_id, kind')
+    .select('task_id, project_id, kind, summary')
     .maybeSingle();
 
   if (error) throw new Error(error.message);
@@ -243,6 +257,31 @@ export async function decideApproval(formData: FormData) {
     }
   } else {
     await db.from('tasks').update({ status: 'cancelled', updated_at: now }).eq('id', appr.task_id);
+
+    // Auto-padam fail video / imej yang DITOLAK daripada Supabase Storage & pangkalan data
+    const summaryText = String((appr as any).summary ?? '');
+    const mediaUrls = summaryText.match(/https:\/\/[^\s]+\.(?:mp4|png|jpg|jpeg|webp)/gi) ?? [];
+    if (mediaUrls.length) {
+      await removeStorageUrls(mediaUrls);
+    }
+    if (appr.kind === 'video') {
+      await db.from('content_assets').delete().eq('approval_id', id);
+    }
+    if (appr.kind === 'storyboard' && appr.project_id) {
+      const { data: prof } = await db
+        .from('project_profiles')
+        .select('verified_facts')
+        .eq('project_id', appr.project_id)
+        .maybeSingle();
+      if (prof?.verified_facts && (prof.verified_facts as any).storyboard) {
+        const nextFacts = { ...(prof.verified_facts as any) };
+        nextFacts.storyboard = { ...nextFacts.storyboard, scenes: [] };
+        await db
+          .from('project_profiles')
+          .update({ verified_facts: nextFacts, updated_at: now })
+          .eq('project_id', appr.project_id);
+      }
+    }
   }
 
   await audit('owner', `approval_${decision}`, appr.project_id, {
@@ -469,6 +508,64 @@ export async function renderStoryboardVideo(formData: FormData) {
   });
 
   await audit('owner', 'storyboard_render_queued', projectId, { scenes_count: scenes.length });
+  revalidatePath('/');
+}
+
+export async function deleteVideoAsset(formData: FormData) {
+  const assetId = String(formData.get('asset_id') || '').trim();
+  if (!assetId) return;
+
+  const { data: asset } = await db
+    .from('content_assets')
+    .select('id, project_id, video_url, approval_id')
+    .eq('id', assetId)
+    .maybeSingle();
+
+  if (!asset) return;
+  if (asset.video_url) {
+    await removeStorageUrls([asset.video_url]);
+  }
+  if (asset.approval_id) {
+    await db
+      .from('approvals')
+      .update({ decision: 'rejected', rejection_reason: 'Dipadam oleh pemilik', decided_at: new Date().toISOString() })
+      .eq('id', asset.approval_id)
+      .eq('decision', 'pending');
+  }
+  await db.from('content_assets').delete().eq('id', assetId);
+  await audit('owner', 'video_deleted', asset.project_id, { asset_id: assetId });
+  revalidatePath('/');
+}
+
+export async function deleteStoryboardImage(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  const imageUrl = String(formData.get('image_url') || '').trim();
+  if (!projectId || !imageUrl) return;
+
+  await removeStorageUrls([imageUrl]);
+
+  const { data: prof } = await db
+    .from('project_profiles')
+    .select('verified_facts')
+    .eq('project_id', projectId)
+    .maybeSingle();
+
+  const facts = (prof?.verified_facts as any) ?? {};
+  const scenes: any[] = Array.isArray(facts?.storyboard?.scenes) ? facts.storyboard.scenes : [];
+  const remaining = scenes.filter((s: any) => s.image_url !== imageUrl);
+
+  await db
+    .from('project_profiles')
+    .update({
+      verified_facts: {
+        ...facts,
+        storyboard: { ...(facts.storyboard ?? {}), scenes: remaining },
+      },
+      updated_at: new Date().toISOString(),
+    })
+    .eq('project_id', projectId);
+
+  await audit('owner', 'storyboard_image_deleted', projectId, { image_url: imageUrl });
   revalidatePath('/');
 }
 
