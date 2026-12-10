@@ -7,4 +7,6 @@ node_modules/
 *.tsbuildinfo
 .DS_Store
 worker/output/
-tools/vuza/
+tools/vuza/__pycache__/
+tools/vuza/venv/
+tools/vuza/.venv/

@@ -10,7 +10,7 @@ import { NonRetryableError } from './errors.js';
 export type Outcome = {
   result: Record<string, any>;
   assetId?: string;
-  approval?: { kind: 'onboarding' | 'content' | 'video'; summary: string };
+  approval?: { kind: 'onboarding' | 'content' | 'storyboard' | 'video'; summary: string };
 };
 
 const SYSTEM_MS =
@@ -264,7 +264,7 @@ async function content(t: Task): Promise<Outcome> {
   };
 }
 
-// PC Studio: Ambil gambar skrin dalam app + analisis mendalam + cadangan papan cerita (storyboard)
+// PC Studio: Ambil gambar skrin dalam app + analisis visual mendalam + idea cerita + minta kelulusan sebelum jadi video
 async function captureApp(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const captured = await captureAndAnalyzeApp(p);
@@ -272,11 +272,24 @@ async function captureApp(t: Task): Promise<Outcome> {
     scenes_count: captured.scenes.length,
     url: p.url,
   });
+
+  const sceneLines = captured.scenes
+    .map(
+      (s, i) =>
+        `Babak ${i + 1} (${s.title}):\n- Skrip BM: ${s.narration_ms}\n- Prompt: ${s.visual_prompt}\n- Gambar: ${s.image_url}`
+    )
+    .join('\n\n');
+
   return {
     result: {
       deep_summary: captured.deep_summary,
+      creative_idea: captured.creative_idea,
       scenes_count: captured.scenes.length,
       captured_at: captured.captured_at,
+    },
+    approval: {
+      kind: 'storyboard',
+      summary: `IDEA CERITA VIDEO (${p.name}):\n${captured.creative_idea}\n\nANALISIS VISUAL:\n${captured.deep_summary}\n\nSUSUNAN 4 BABAK:\n${sceneLines}`,
     },
   };
 }

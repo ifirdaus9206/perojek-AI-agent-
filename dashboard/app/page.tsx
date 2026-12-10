@@ -34,6 +34,11 @@ function extractVideoUrl(text: string): string | null {
   return m ? m[0] : null;
 }
 
+function extractImageUrls(text: string): string[] {
+  const matches = text.match(/https:\/\/[^\s]+\.(?:png|jpg|jpeg|webp)/gi) ?? [];
+  return Array.from(new Set(matches)).slice(0, 6);
+}
+
 function formatMyt(iso: string | null | undefined): string {
   if (!iso) return 'Belum pernah jalan';
   return new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur' });
@@ -192,11 +197,14 @@ export default async function Home() {
         </div>
 
         <div className="card" style={{ marginBottom: 0 }}>
-          <div className="help" title="Pekerja tempatan di PC anda yang merender video pendek TikTok menggunakan FFmpeg.">
-            Studio Video PC
+          <div className="help" title="Pekerja tempatan di PC anda yang merender video pendek TikTok menggunakan FFmpeg + VUZA (tools/vuza).">
+            Studio Video PC + VUZA
           </div>
           <div style={{ marginTop: 6 }}>
             <span className={hbPcVideo.cls}>{hbPcVideo.text}</span>
+          </div>
+          <div className="help" style={{ marginTop: 6 }}>
+            Enjin: <b>Playwright + FFmpeg + VUZA (MIT)</b>
           </div>
         </div>
 
@@ -247,6 +255,7 @@ export default async function Home() {
         {approvals?.length ? (
           approvals.map((a: any) => {
             const videoUrl = a.kind === 'video' ? extractVideoUrl(a.summary) : null;
+            const imageUrls = a.kind === 'storyboard' ? extractImageUrls(a.summary) : [];
             return (
               <div key={a.id} className="card">
                 <p style={{ marginTop: 0 }}>
@@ -255,19 +264,33 @@ export default async function Home() {
                 {videoUrl && (
                   <video src={videoUrl} controls style={{ width: '100%', maxWidth: 280, borderRadius: 8, marginBottom: 12, display: 'block' }} />
                 )}
+                {imageUrls.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginBottom: 12 }}>
+                    {imageUrls.map((imgUrl, idx) => (
+                      <div key={imgUrl}>
+                        <div className="help" style={{ marginBottom: 4 }}><b>Babak {idx + 1}</b></div>
+                        <img
+                          src={imgUrl}
+                          alt={`Babak ${idx + 1}`}
+                          style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1', display: 'block' }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 14, marginBottom: 12 }}>{a.summary}</pre>
                 <div style={{ display: 'grid', gap: 10 }}>
                   <form action={decideApproval} style={{ display: 'grid', gap: 8 }}>
                     <input type="hidden" name="id" value={a.id} />
                     <input type="hidden" name="decision" value="approved" />
-                    {(a.kind === 'content' || a.kind === 'video') && (
+                    {(a.kind === 'content' || a.kind === 'video' || a.kind === 'storyboard') && (
                       <div className="field">
-                        <label htmlFor={`edit-${a.id}`}>Sunting Skrip / Kapsyen Sebelum Lulus (Pilihan)</label>
+                        <label htmlFor={`edit-${a.id}`}>Sunting Skrip / Arahan Sebelum Lulus (Pilihan)</label>
                         <textarea
                           id={`edit-${a.id}`}
                           name="edited_summary"
                           rows={2}
-                          placeholder="Kosongkan jika mahu guna teks asal di atas"
+                          placeholder="Kosongkan jika mahu guna skrip & susunan gambar asal di atas"
                         />
                       </div>
                     )}
@@ -275,9 +298,11 @@ export default async function Home() {
                       <button type="submit" className="btn btn-success">
                         {a.kind === 'content'
                           ? 'Lulus & Render Video (PC)'
-                          : a.kind === 'video'
-                            ? 'Lulus & Hantar ke TikTok'
-                            : 'Lulus'}
+                          : a.kind === 'storyboard'
+                            ? 'Lulus Gambar & Idea → Bina Jadi Video (PC)'
+                            : a.kind === 'video'
+                              ? 'Lulus & Hantar ke TikTok'
+                              : 'Lulus'}
                       </button>
                     </div>
                   </form>

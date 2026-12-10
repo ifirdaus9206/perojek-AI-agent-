@@ -166,6 +166,50 @@ export async function decideApproval(formData: FormData) {
       });
     }
 
+    if (appr.kind === 'storyboard') {
+      // Pemilik luluskan gambar + idea cerita + prompt: terus hantar kesemuanya ke PC Video Studio untuk jadi video!
+      const { data: prof } = await db
+        .from('project_profiles')
+        .select('verified_facts')
+        .eq('project_id', appr.project_id)
+        .maybeSingle();
+
+      const scenes: any[] = (prof?.verified_facts as any)?.storyboard?.scenes ?? [];
+      const combinedScript =
+        editedSummary ||
+        scenes.map((s: any) => s.narration_ms).filter(Boolean).join(' ') ||
+        'Tonton demo aplikasi ini sekarang dan klik pautan di bio!';
+
+      const { data: asset } = await db
+        .from('content_assets')
+        .insert({
+          project_id: appr.project_id,
+          platform: 'tiktok',
+          caption: `${scenes[0]?.narration_ms ?? ''} Klik pautan di bio!`,
+          script: combinedScript,
+          status: 'video_queued',
+        })
+        .select('id')
+        .single();
+
+      await db.from('tasks').insert({
+        project_id: appr.project_id,
+        agent: 'studio-video',
+        kind: 'video_gen',
+        worker_role: 'pc-video',
+        priority: 20,
+        dedupe_key: `video_gen_sb:${id}`,
+        payload: {
+          approval_id: id,
+          source_task_id: appr.task_id,
+          asset_id: asset?.id ?? null,
+          script: combinedScript,
+          caption: `${scenes[0]?.narration_ms ?? ''} Klik pautan di bio!`,
+          custom_scenes: scenes,
+        },
+      });
+    }
+
     if (appr.kind === 'video') {
       // Video diluluskan pemilik: hantar tugas 'publish' ke Railway Cloud Worker untuk TikTok
       const { data: asset } = await db

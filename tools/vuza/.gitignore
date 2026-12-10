@@ -1,0 +1,41 @@
+# Downloads
+downloads/
+*.mp4
+*.mp3
+*.wav
+*.jpg
+*.png
+!static/music/
+!static/music/cinematic.mp3
+!static/screenshots/*.png
+
+# Python
+__pycache__/
+.codex_pycache*/
+.pycache_*/
+.tmp_compile*/
+codex_tmp*/
+codex_tmp*
+pytest-cache-files*/
+*.pyc
+*.pyc.*
+*.pyo
+.env
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temp
+*.tmp
+*.log

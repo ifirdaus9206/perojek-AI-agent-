@@ -14,6 +14,7 @@ export type StoryboardScene = {
 
 export type StoryboardData = {
   deep_summary?: string;
+  creative_idea?: string;
   scenes?: StoryboardScene[];
   captured_at?: string;
 } | null;
@@ -111,6 +112,23 @@ export function StoryboardStudio({
 
       {open && (
         <div style={{ marginTop: 12 }}>
+          {initialData?.creative_idea && (
+            <div
+              style={{
+                padding: 10,
+                borderRadius: 8,
+                background: '#f0fdf4',
+                border: '1px solid #86efac',
+                marginBottom: 10,
+                fontSize: 13,
+                lineHeight: 1.5,
+              }}
+            >
+              <b>Idea Cerita AI ({projectName}):</b>
+              <div style={{ marginTop: 4 }}>{initialData.creative_idea}</div>
+            </div>
+          )}
+
           {initialData?.deep_summary && (
             <div
               style={{
