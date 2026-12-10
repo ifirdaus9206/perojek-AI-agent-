@@ -312,18 +312,18 @@ export async function renderTikTokVideo(opts: {
           overlayFilters.push(
             `drawbox=x=210:y=1535:w=660:h=110:color=black@0.92:t=fill`,
             `drawbox=x=210:y=1535:w=660:h=110:color=white@0.85:t=3`,
-            `drawtext=${fontArg}text='DAPATKAN DI':fontcolor=#cbd5e1:fontsize=24:x=(w-text_w)/2:y=1552`,
-            `drawtext=${fontArg}text='Google Play':fontcolor=#4ade80:fontsize=46:x=(w-text_w)/2:y=1582`,
+            `drawtext=${fontArg}text='${escapeDrawtext('DAPATKAN DI')}':fontcolor=#cbd5e1:fontsize=24:x=(w-text_w)/2:y=1552`,
+            `drawtext=${fontArg}text='${escapeDrawtext('Google Play')}':fontcolor=#4ade80:fontsize=46:x=(w-text_w)/2:y=1582`,
             `drawbox=x=50:y=1665:w=980:h=110:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='TEKAN PAUTAN UNTUK TERUS MASUK:':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1682`,
+            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN UNTUK TERUS MASUK')}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1682`,
             `drawtext=${fontArg}text='${escapeDrawtext(playStoreUrl.slice(0, 56))}':fontcolor=#fef08a:fontsize=24:x=(w-text_w)/2:y=1726`
           );
         } else {
-          // Paparan pautan projek yang jelas di hujung video
+          // Paparan pautan projek + lencana muat turun jelas di hujung video (tiada tanda ':' mentah!)
           overlayFilters.push(
-            `drawbox=x=50:y=1610:w=980:h=150:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='TEKAN PAUTAN DI BIO / LAYARI:':fontcolor=white:fontsize=36:x=(w-text_w)/2:y=1635`,
-            `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url.slice(0, 56))}':fontcolor=#fef08a:fontsize=26:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1695`
+            `drawbox=x=50:y=1585:w=980:h=165:color=#0284c7@0.92:t=fill`,
+            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=36:x=(w-text_w)/2:y=1612`,
+            `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url.slice(0, 56))}':fontcolor=#fef08a:fontsize=26:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1682`
           );
         }
       }
