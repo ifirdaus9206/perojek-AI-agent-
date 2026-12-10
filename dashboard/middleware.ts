@@ -4,11 +4,13 @@ import { constantTimeEqual, SESSION_COOKIE, verifySessionToken } from '@/lib/aut
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Benarkan halaman log masuk, endpoint login, dan logo tanpa gelung redirect
+  // Benarkan halaman log masuk, endpoint login, logo, dan pautan promosi awam (/bio, /go/*)
   if (
     pathname === '/login' ||
     pathname === '/api/login' ||
-    pathname === '/logo-fz.jpg'
+    pathname === '/logo-fz.jpg' ||
+    pathname === '/bio' ||
+    pathname.startsWith('/go/')
   ) {
     return NextResponse.next();
   }

@@ -508,6 +508,24 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {/* ================= TAB 4: PROJEK & TETAPAN ================= */}
       {tab === 'projects' && (
         <section>
+          <div className="card" style={{ display: 'grid', gap: 6 }}>
+            <b>Pautan Promosi Awam (Untuk TikTok Bio &amp; Link Pendek)</b>
+            <div className="help">
+              Halaman Bio Semua App (tanpa log masuk):{' '}
+              <a href="/bio" target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: 600 }}>
+                https://hab-agent-ifirdaus9206.vercel.app/bio
+              </a>
+            </div>
+            {activeProject && (
+              <div className="help">
+                Pautan Terus Projek Ini:{' '}
+                <a href={`/go/${activeProject.slug}`} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: 600 }}>
+                  https://hab-agent-ifirdaus9206.vercel.app/go/{activeProject.slug}
+                </a>
+              </div>
+            )}
+          </div>
+
           <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
               <b>Suis Kecemasan Global</b>
