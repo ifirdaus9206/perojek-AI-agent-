@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { constantTimeEqual, SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
 
-function constantTimeEqual(a: string, b: string): boolean {
-  const encoder = new TextEncoder();
-  const bufA = encoder.encode(a);
-  const bufB = encoder.encode(b);
-  const maxLen = Math.max(bufA.length, bufB.length);
-  let diff = bufA.length ^ bufB.length;
-  for (let i = 0; i < maxLen; i++) {
-    diff |= (bufA[i] ?? 0) ^ (bufB[i] ?? 0);
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+
+  // Benarkan halaman log masuk, endpoint login, dan logo tanpa gelung redirect
+  if (
+    pathname === '/login' ||
+    pathname === '/api/login' ||
+    pathname === '/logo-fz.jpg'
+  ) {
+    return NextResponse.next();
   }
-  return diff === 0;
-}
 
-export function middleware(req: NextRequest) {
   const user = process.env.DASH_USER;
   const pass = process.env.DASH_PASSWORD;
 
@@ -21,16 +21,24 @@ export function middleware(req: NextRequest) {
     return new NextResponse('Konfigurasi pengesahan dashboard belum ditetapkan', { status: 503 });
   }
 
-  const expected = 'Basic ' + btoa(`${user}:${pass}`);
-  const provided = req.headers.get('authorization') ?? '';
-
-  if (!constantTimeEqual(provided, expected)) {
-    return new NextResponse('Perlu log masuk', {
-      status: 401,
-      headers: { 'WWW-Authenticate': 'Basic realm="Hab Agent"' },
-    });
+  // 1. Semak cookie sesi (dari halaman borang /login — berfungsi di semua pelayar PC & telefon!)
+  const sessionCookie = req.cookies.get(SESSION_COOKIE)?.value;
+  if (await verifySessionToken(sessionCookie, user, pass)) {
+    return NextResponse.next();
   }
-  return NextResponse.next();
+
+  // 2. Kekalkan sokongan Basic Auth untuk skrip / panggilan API
+  const expectedBasic = 'Basic ' + btoa(`${user}:${pass}`);
+  const provided = req.headers.get('authorization') ?? '';
+  if (provided && constantTimeEqual(provided, expectedBasic)) {
+    return NextResponse.next();
+  }
+
+  // Arahkan pelayar terus ke halaman borang /login yang kemas
+  const loginUrl = new URL('/login', req.url);
+  return NextResponse.redirect(loginUrl);
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};
