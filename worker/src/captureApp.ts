@@ -112,8 +112,8 @@ export async function captureAndAnalyzeApp(project: Project): Promise<AppCapture
     ? `Aplikasi ini tersedia di Google Play Store (${playStoreUrl}). Babak 4 boleh sebut "Muat turun di Google Play atau klik pautan di bawah!".`
     : `Aplikasi ini ialah aplikasi web (${project.url}). Babak 4 mesti ajak penonton klik pautan projek di hujung video / bio.`;
 
-  const prompt = `Anda ialah pakar produk dan pengarah filem cerita pendek TikTok (16 saat) untuk PASARAN MALAYSIA.
-Lakukan ANALISIS MENDALAM butiran aplikasi "${project.name}" (${project.url}) berdasarkan teks laman web di bawah, kemudian bina SATU CERITA PENDEK FIKSYEN REALISTIK 4 BABAK (jumlah ~16 saat) tentang kehidupan sebenar peniaga/affiliate Malaysia — TANPA MENUNJUKKAN SKRIN ATAU GAMBAR APLIKASI!
+  const prompt = `Anda ialah pakar produk dan pengarah filem cerita pendek TikTok (16 saat, TEPAT 2 BABAK SAHAJA) untuk PASARAN MALAYSIA.
+Lakukan ANALISIS MENDALAM butiran aplikasi "${project.name}" (${project.url}) berdasarkan teks laman web di bawah, kemudian bina SATU CERITA PENDEK REALISTIK **2 BABAK** (jumlah ~16 saat, ~8 saat setiap babak) tentang kehidupan sebenar peniaga/affiliate Malaysia — TANPA MENUNJUKKAN SKRIN ATAU GAMBAR APLIKASI!
 
 TEKS LAMAN WEB APLIKASI:
 ${visibleText || existing?.raw_profile || '(tiada teks)'}
@@ -122,25 +122,21 @@ INFO PAUTAN:
 ${playStoreNote}${avoidThemesText}
 
 PERATURAN WAJIB:
-1. JANGAN tunjuk paparan skrin/interface aplikasi dalam mana-mana babak. Semua 4 babak ialah **imej cerita filem pendek manusia/situasi sebenar di Malaysia**.
+1. TEPAT 2 BABAK SAHAJA (bukan 4 babak). JANGAN tunjuk paparan skrin/interface aplikasi dalam mana-mana babak. Kedua-dua babak ialah **imej cerita filem pendek manusia/situasi sebenar di Malaysia**.
 2. 100% BAHASA MALAYSIA TULEN gaya santai & menyentuh emosi rakyat Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue).
-3. Setiap babak (narration_ms) MESTI sangat ringkas (7 hingga 11 patah perkataan sahaja, ~3.5–4 saat bila disebut, jadi 4 babak = ~16 saat!).
-4. Babak 1: Hook masalah harian peniaga/affiliate Malaysia yang buat penonton berhenti scroll.
-5. Babak 2: Situasi tekanan / kerugian masa atau jualan bila cuba buat cara lama seorang diri.
-6. Babak 3: Detik perubahan / watak tersenyum lega selepas dapat jalan penyelesaian pintar (${project.name}).
-7. Babak 4: Hasil kejayaan (bungkus parcel / jualan masuk / tenang bersama keluarga) + ajakan kuat klik pautan projek!
-8. visual_prompt mesti dalam bahasa Inggeris, gaya filem sinematik realistik 9:16 berlatarbelakangkan Malaysia (NO text, NO app UI, NO screenshots).
+3. Setiap babak (narration_ms) MESTI sekitar 15 hingga 20 patah perkataan (~7–8 saat bila disebut, jadi 2 babak = ~16 saat padat!).
+4. Babak 1 (~8s — Hook Masalah → Konflik & Tekanan): Mulakan dengan hook masalah harian peniaga/affiliate Malaysia, terus sambung rasa tekanan/kerugian bila cuba buat cara lama seorang diri.
+5. Babak 2 (~8s — Detik Penyelesaian → Hasil & Kejayaan): Watak jumpa jalan penyelesaian pintar (${project.name}), hasil jualan/kerja terus lancar & berjaya, diakhiri ajakan kuat tekan pautan di hujung video / Google Play!
+6. visual_prompt mesti dalam bahasa Inggeris, gaya filem sinematik realistik 9:16 berlatarbelakangkan Malaysia (NO text, NO app UI, NO screenshots).
 
 Pulangkan HANYA JSON sah tanpa markdown:
 {
   "deep_summary": "Ringkasan mendalam 3-4 ayat Bahasa Malaysia tentang masalah yang diselesaikan oleh aplikasi ini, sasaran pengguna Malaysia, dan nilai utamanya.",
-  "story_theme": "Tajuk pendek tema cerita hari ini (5-8 patah perkataan, cth: Peniaga lewat malam pening buat skrip jualan)",
-  "creative_idea": "Ringkasan jalan cerita pendek 16 saat hari ini (2 ayat Bahasa Malaysia).",
+  "story_theme": "Tajuk pendek tema cerita hari ini (5-8 patah perkataan)",
+  "creative_idea": "Ringkasan jalan cerita pendek 16 saat (2 babak) hari ini dalam Bahasa Malaysia.",
   "scenes": [
-    {"title":"Babak 1: Hook Masalah","narration_ms":"...","visual_prompt":"..."},
-    {"title":"Babak 2: Konflik & Tekanan","narration_ms":"...","visual_prompt":"..."},
-    {"title":"Babak 3: Jalan Penyelesaian","narration_ms":"...","visual_prompt":"..."},
-    {"title":"Babak 4: Kejayaan & Pautan","narration_ms":"...","visual_prompt":"..."}
+    {"title":"Babak 1: Hook Masalah & Konflik Tekanan (8s)","narration_ms":"...","visual_prompt":"..."},
+    {"title":"Babak 2: Detik Penyelesaian & Hasil Kejayaan (8s)","narration_ms":"...","visual_prompt":"..."}
   ]
 }`;
 
@@ -168,30 +164,20 @@ Pulangkan HANYA JSON sah tanpa markdown:
 
   const fallbackScenes = [
     {
-      title: 'Babak 1: Hook Masalah',
-      narration_ms: 'Penat buat konten tiap malam tapi jualan tetap perlahan?',
-      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a tired young Malaysian online seller sitting at a home desk with parcels late at night, warm moody lamp lighting, no text',
+      title: 'Babak 1: Hook Masalah & Konflik Tekanan (8s)',
+      narration_ms: 'Penat buat konten tiap malam tapi jualan tetap perlahan? Masa habis fikir skrip, stok bertimbun, kepala makin serabut seorang diri.',
+      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a tired stressed young Malaysian online seller sitting at a desk surrounded by parcels and notes late at night, warm moody lamp lighting, no text',
     },
     {
-      title: 'Babak 2: Konflik & Tekanan',
-      narration_ms: 'Masa habis fikir skrip, stok bertimbun, kepala makin serabut.',
-      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a stressed Malaysian entrepreneur rubbing their forehead surrounded by shipping boxes and notebooks, dramatic film lighting, no text',
-    },
-    {
-      title: 'Babak 3: Jalan Penyelesaian',
-      narration_ms: `Nasib baik ada ${project.name}, semua kerja jadi pantas dan tersusun.`,
-      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a relieved smiling Malaysian small business owner holding a smartphone in a bright cozy cafe, golden hour lighting, no text',
-    },
-    {
-      title: 'Babak 4: Kejayaan & Pautan',
+      title: 'Babak 2: Detik Penyelesaian & Hasil Kejayaan (8s)',
       narration_ms: playStoreUrl
-        ? 'Pesanan makin laju masuk! Muat turun di Google Play sekarang.'
-        : 'Pesanan makin laju masuk! Tekan pautan di bawah sekarang.',
-      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a happy successful Malaysian shop owner packing orders cheerfully with bright morning sunlight, realistic movie look, no text',
+        ? `Nasib baik ada ${project.name}, kerja terus pantas dan pesanan makin laju masuk! Muat turun di Google Play sekarang.`
+        : `Nasib baik ada ${project.name}, kerja terus pantas dan pesanan makin laju masuk! Tekan pautan di hujung video sekarang.`,
+      visual_prompt: 'Vertical 9:16 photorealistic cinematic film still of a happy relieved Malaysian entrepreneur smiling while packing orders cheerfully in bright morning sunlight, realistic movie look, no text',
     },
   ];
 
-  const finalSceneInputs = [0, 1, 2, 3].map((i) => ({
+  const finalSceneInputs = [0, 1].map((i) => ({
     title: String(parsedScenes[i]?.title || fallbackScenes[i].title),
     narration_ms: String(parsedScenes[i]?.narration_ms || fallbackScenes[i].narration_ms),
     visual_prompt: String(parsedScenes[i]?.visual_prompt || fallbackScenes[i].visual_prompt),

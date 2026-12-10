@@ -289,7 +289,7 @@ async function captureApp(t: Task): Promise<Outcome> {
     },
     approval: {
       kind: 'storyboard',
-      summary: `IDEA CERITA VIDEO (${p.name}):\n${captured.creative_idea}\n\nANALISIS VISUAL:\n${captured.deep_summary}\n\nSUSUNAN 4 BABAK:\n${sceneLines}`,
+      summary: `IDEA CERITA VIDEO 16s · 2 BABAK (${p.name}):\n${captured.creative_idea}\n\nANALISIS PRODUK:\n${captured.deep_summary}\n\nSUSUNAN 2 BABAK:\n${sceneLines}`,
     },
   };
 }

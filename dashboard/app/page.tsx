@@ -105,7 +105,7 @@ export default async function Home() {
     { data: profileRows },
   ] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
-    db.from('approvals').select('id, kind, summary, created_at, projects(name)').eq('decision', 'pending').order('created_at'),
+    db.from('approvals').select('id, kind, summary, created_at, project_id, projects(name, url)').eq('decision', 'pending').order('created_at'),
     db.from('settings').select('key, value').in('key', ['global_paused', 'worker_heartbeat_cloud', 'worker_heartbeat_pc_video', 'worker_heartbeat']),
     db.from('usage').select('project_id, tokens_in, tokens_out, created_at').gte('created_at', start30dIso),
     db.from('tasks').select('id, kind, worker_role, error, updated_at, projects(name)').eq('status', 'failed').order('updated_at', { ascending: false }).limit(10),
@@ -262,7 +262,28 @@ export default async function Home() {
                   <b>{a.projects?.name}</b> · <span className="badge badge-slate">{a.kind}</span>
                 </p>
                 {videoUrl && (
-                  <video src={videoUrl} controls style={{ width: '100%', maxWidth: 280, borderRadius: 8, marginBottom: 12, display: 'block' }} />
+                  <div style={{ marginBottom: 12 }}>
+                    <video src={videoUrl} controls style={{ width: '100%', maxWidth: 280, borderRadius: 8, marginBottom: 8, display: 'block' }} />
+                    {a.projects?.url && (
+                      <div className="actions-row">
+                        <a
+                          href={
+                            (a.project_id && storyboardByProject[a.project_id]?.play_store_url) ||
+                            a.projects.url
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-primary"
+                          style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                        >
+                          {((a.project_id && storyboardByProject[a.project_id]?.play_store_url) ||
+                            String(a.projects.url).includes('play.google.com'))
+                            ? '▶ Dapatkan di Google Play Store'
+                            : '🔗 Buka Pautan Aplikasi'}
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 )}
                 {imageUrls.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginBottom: 12 }}>
