@@ -349,6 +349,85 @@ export async function triggerProjectTask(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function triggerCaptureApp(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  if (!projectId) return;
+
+  await db.from('tasks').insert({
+    project_id: projectId,
+    agent: 'studio-video',
+    kind: 'capture_app',
+    worker_role: 'pc-video',
+    priority: 15,
+    payload: { manual_trigger: true },
+  });
+  await audit('owner', 'manual_trigger_capture_app', projectId, {});
+  revalidatePath('/');
+}
+
+export async function renderStoryboardVideo(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  const scenesRaw = String(formData.get('scenes_json') || '[]');
+  if (!projectId) return;
+
+  let scenes: Array<{ id?: string; title?: string; image_url?: string; narration_ms: string; visual_prompt?: string }> = [];
+  try {
+    const parsed = JSON.parse(scenesRaw);
+    if (Array.isArray(parsed)) scenes = parsed.slice(0, 8);
+  } catch {
+    throw new Error('Format susunan papan cerita tidak sah');
+  }
+  if (!scenes.length) throw new Error('Sekurang-kurangnya 1 babak diperlukan');
+
+  // Simpan susunan & suntingan terkini ke project_profiles.verified_facts.storyboard
+  const { data: existing } = await db
+    .from('project_profiles')
+    .select('verified_facts, raw_profile')
+    .eq('project_id', projectId)
+    .maybeSingle();
+
+  const prevBoard = (existing?.verified_facts as any)?.storyboard ?? {};
+  await db.from('project_profiles').upsert({
+    project_id: projectId,
+    raw_profile: existing?.raw_profile ?? '',
+    verified_facts: {
+      ...(existing?.verified_facts ?? {}),
+      storyboard: { ...prevBoard, scenes },
+    },
+    updated_at: new Date().toISOString(),
+  });
+
+  const combinedScript = scenes.map((s) => s.narration_ms).join(' ');
+  const { data: asset } = await db
+    .from('content_assets')
+    .insert({
+      project_id: projectId,
+      platform: 'tiktok',
+      caption: `${scenes[0]?.narration_ms ?? ''} Klik pautan di bio!`,
+      script: combinedScript,
+      status: 'video_queued',
+    })
+    .select('id')
+    .single();
+
+  await db.from('tasks').insert({
+    project_id: projectId,
+    agent: 'studio-video',
+    kind: 'video_gen',
+    worker_role: 'pc-video',
+    priority: 20,
+    payload: {
+      asset_id: asset?.id ?? null,
+      script: combinedScript,
+      caption: `${scenes[0]?.narration_ms ?? ''} Klik pautan di bio!`,
+      custom_scenes: scenes,
+    },
+  });
+
+  await audit('owner', 'storyboard_render_queued', projectId, { scenes_count: scenes.length });
+  revalidatePath('/');
+}
+
 export async function toggleKillSwitch() {
   const { data } = await db.from('settings').select('value').eq('key', 'global_paused').maybeSingle();
   const next = data?.value !== true;

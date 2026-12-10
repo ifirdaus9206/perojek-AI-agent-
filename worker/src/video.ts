@@ -18,6 +18,7 @@ type StoryScene = {
   narration_ms: string;
   pexels_query: string;
   visual_prompt: string;
+  image_url?: string;
   is_app_demo?: boolean;
 };
 
@@ -227,6 +228,7 @@ export async function renderTikTokVideo(opts: {
   project: Project;
   script: string;
   assetId: string;
+  customScenes?: Array<{ image_url?: string; narration_ms: string; visual_prompt?: string }>;
 }): Promise<{ localPath: string; publicUrl: string | null }> {
   await checkFfmpeg();
   const ai = getAi();
@@ -246,11 +248,23 @@ export async function renderTikTokVideo(opts: {
   const hasLogo = await fs.access(logoPath).then(() => true).catch(() => false);
 
   try {
-    // 1. Bina papan cerita 4 babak + rakam demo skrin app sebenar (Playwright) secara serentak!
-    const [scenes, appDemoVideo] = await Promise.all([
-      buildStoryboard(ai, opts.project, opts.script),
-      recordAppDemoVideo(opts.project.url, tmpDir, 6),
-    ]);
+    // 1. Guna susunan papan cerita khas pengguna (jika ada), atau bina automatik 4 babak + rakam demo skrin
+    const hasCustom = Array.isArray(opts.customScenes) && opts.customScenes.length > 0;
+    const [scenes, appDemoVideo] = hasCustom
+      ? [
+          opts.customScenes!.map((s) => ({
+            narration_ms: String(s.narration_ms || '').trim(),
+            pexels_query: 'small business owner smartphone',
+            visual_prompt: String(s.visual_prompt || '').trim(),
+            image_url: s.image_url,
+            is_app_demo: false,
+          })),
+          null,
+        ]
+      : await Promise.all([
+          buildStoryboard(ai, opts.project, opts.script),
+          recordAppDemoVideo(opts.project.url, tmpDir, 6),
+        ]);
 
     const clipPaths: string[] = [];
 
@@ -261,14 +275,32 @@ export async function renderTikTokVideo(opts: {
       const wavPath = path.join(tmpDir, `scene-${i + 1}.wav`);
       const clipPath = path.join(tmpDir, `clip-${i + 1}.mp4`);
 
-      // Pilih sumber visual bergerak: Babak 3 guna rakaman demo app sebenar; babak lain guna Pexels HD / Gemini Image
-      const useDemoClip = Boolean(scene.is_app_demo && appDemoVideo);
+      // Jika babak datang daripada Studio Gambar pengguna (image_url), muat turun gambar tersebut terus!
+      let downloadedCustomImg = false;
+      if (scene.image_url && scene.image_url.startsWith('https://')) {
+        try {
+          const r = await fetch(scene.image_url, { signal: AbortSignal.timeout(15_000) });
+          if (r.ok) {
+            await fs.writeFile(imgPath, Buffer.from(await r.arrayBuffer()));
+            downloadedCustomImg = true;
+          }
+        } catch {
+          downloadedCustomImg = false;
+        }
+      }
+
+      // Pilih sumber visual bergerak: gambar susunan pengguna -> demo app Playwright -> Pexels HD -> Gemini Image
+      const useDemoClip = !downloadedCustomImg && Boolean(scene.is_app_demo && appDemoVideo);
       const [hasPexels, hasAudio] = await Promise.all([
-        useDemoClip ? Promise.resolve(false) : fetchPexelsPortraitVideo(scene.pexels_query, brollPath),
+        downloadedCustomImg || useDemoClip
+          ? Promise.resolve(false)
+          : fetchPexelsPortraitVideo(scene.pexels_query, brollPath),
         generateMalayTts(ai, scene.narration_ms, wavPath),
       ]);
 
-      const hasImg = !useDemoClip && !hasPexels ? await generateSceneImage(ai, scene.visual_prompt, imgPath) : false;
+      const hasImg =
+        downloadedCustomImg ||
+        (!useDemoClip && !hasPexels ? await generateSceneImage(ai, scene.visual_prompt, imgPath) : false);
       const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 4.5;
       const frames = Math.max(60, Math.round(durationSec * 30));
 

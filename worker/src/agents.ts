@@ -3,6 +3,7 @@ import { db, getProject, getProjectProfile, upsertProjectProfile, audit, Task } 
 import { ask } from './llm.js';
 import { fetchRecentPayments } from './toyyibpay.js';
 import { renderTikTokVideo } from './video.js';
+import { captureAndAnalyzeApp } from './captureApp.js';
 import { publishToTikTok } from './publishers/tiktok.js';
 import { NonRetryableError } from './errors.js';
 
@@ -263,10 +264,28 @@ async function content(t: Task): Promise<Outcome> {
   };
 }
 
+// PC Studio: Ambil gambar skrin dalam app + analisis mendalam + cadangan papan cerita (storyboard)
+async function captureApp(t: Task): Promise<Outcome> {
+  const p = await getProject(t.project_id);
+  const captured = await captureAndAnalyzeApp(p);
+  await audit('worker', 'app_captured_storyboard', p.id, {
+    scenes_count: captured.scenes.length,
+    url: p.url,
+  });
+  return {
+    result: {
+      deep_summary: captured.deep_summary,
+      scenes_count: captured.scenes.length,
+      captured_at: captured.captured_at,
+    },
+  };
+}
+
 // PC Studio Video (WORKER_ROLE=pc-video): render MP4 1080x1920 di PC & muat naik untuk pratonton
 async function videoGen(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
   const assetId = String(t.payload?.asset_id ?? '');
+  const customScenes = Array.isArray(t.payload?.custom_scenes) ? t.payload.custom_scenes : undefined;
 
   let script = String(t.payload?.script ?? '');
   let caption = String(t.payload?.caption ?? '');
@@ -278,12 +297,15 @@ async function videoGen(t: Task): Promise<Outcome> {
       caption = asset.caption || caption;
     }
   }
-  if (!script) throw new NonRetryableError('Skrip video kosong — tidak dapat render');
+  if (!script && !customScenes?.length) {
+    throw new NonRetryableError('Skrip video atau papan cerita kosong — tidak dapat render');
+  }
 
   const rendered = await renderTikTokVideo({
     project: p,
-    script,
+    script: script || customScenes!.map((s: any) => s.narration_ms).join(' '),
     assetId: assetId || t.id,
+    customScenes,
   });
 
   if (assetId) {
@@ -381,6 +403,7 @@ async function publish(t: Task): Promise<Outcome> {
 const handlers: Record<string, (t: Task) => Promise<Outcome>> = {
   onboard,
   site_sync: siteSync,
+  capture_app: captureApp,
   research,
   content,
   video_gen: videoGen,

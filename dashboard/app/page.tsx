@@ -4,6 +4,7 @@ import { KillSwitchButton } from './components/KillSwitchButton';
 import { AddProjectForm } from './components/AddProjectForm';
 import { ProjectCardActions } from './components/ProjectCardActions';
 import { AutoRefresh } from './components/AutoRefresh';
+import { StoryboardStudio } from './components/StoryboardStudio';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,7 @@ function formatMyt(iso: string | null | undefined): string {
 const TASK_LABELS: Record<string, string> = {
   onboard: 'Pendaftaran Awal (Imbas Web & 10 Idea)',
   site_sync: 'Semakan Kemas Kini Web Automatik',
+  capture_app: 'Ambil Gambar & Analisis Mendalam App (PC)',
   research: 'Penyelidikan Kata Kunci & Komuniti',
   content: 'Penulisan Kapsyen & Skrip Video',
   video_gen: 'Render Video TikTok (FFmpeg PC)',
@@ -95,6 +97,7 @@ export default async function Home() {
     { data: failedTasks },
     { data: recentTasks },
     { data: auditRows },
+    { data: profileRows },
   ] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('approvals').select('id, kind, summary, created_at, projects(name)').eq('decision', 'pending').order('created_at'),
@@ -103,7 +106,15 @@ export default async function Home() {
     db.from('tasks').select('id, kind, worker_role, error, updated_at, projects(name)').eq('status', 'failed').order('updated_at', { ascending: false }).limit(10),
     db.from('tasks').select('id, project_id, agent, kind, worker_role, status, error, result, updated_at, projects(name)').order('updated_at', { ascending: false }).limit(20),
     db.from('audit_log').select('id, actor, action, created_at, detail').order('created_at', { ascending: false }).limit(10),
+    db.from('project_profiles').select('project_id, verified_facts'),
   ]);
+
+  const storyboardByProject: Record<string, any> = {};
+  for (const pr of profileRows ?? []) {
+    if (pr.project_id && (pr.verified_facts as any)?.storyboard) {
+      storyboardByProject[pr.project_id] = (pr.verified_facts as any).storyboard;
+    }
+  }
 
   const settingsMap = Object.fromEntries((settingsRows ?? []).map((r: any) => [r.key, r.value]));
   const paused = settingsMap.global_paused === true;
@@ -362,6 +373,11 @@ export default async function Home() {
                   </div>
                   <ProjectCardActions project={p} />
                 </div>
+                <StoryboardStudio
+                  projectId={p.id}
+                  projectName={p.name}
+                  initialData={storyboardByProject[p.id] ?? null}
+                />
               </div>
             );
           })
