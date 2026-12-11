@@ -19,14 +19,23 @@ export default async function LoginPage({
     >
       <div className="card" style={{ maxWidth: 400, width: '100%', padding: 24 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <img
-            src="/logo-fz.jpg"
-            alt="Logo Bersama FZ"
-            width={72}
-            height={72}
-            style={{ borderRadius: '50%', objectFit: 'cover', border: '2px solid #e2e8f0' }}
-          />
-          <h1 style={{ margin: '10px 0 4px', fontSize: 22 }}>Hab Ejen Bersama FZ</h1>
+          <div
+            style={{
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '2px solid #facc15',
+              boxShadow: '0 8px 24px rgba(15,23,42,0.2)',
+              marginBottom: 14,
+              background: '#0b1530',
+            }}
+          >
+            <img
+              src="/hero-banner.webp"
+              alt="Bersama FZ — fzhab.online"
+              style={{ width: '100%', height: 'auto', display: 'block' }}
+            />
+          </div>
+          <h1 style={{ margin: '6px 0 4px', fontSize: 21 }}>Hab Ejen Bersama FZ</h1>
           <p className="help" style={{ margin: 0 }}>
             Sila log masuk untuk mengurus projek &amp; ejen AI anda.
           </p>

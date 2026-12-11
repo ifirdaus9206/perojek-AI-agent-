@@ -167,6 +167,25 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {/* ================= TAB 1: UTAMA (HARIAN PROJEK INI) ================= */}
       {tab === 'home' && (
         <>
+          {/* Poster Rasmi Bersama FZ di Muka Depan Aplikasi */}
+          <div
+            style={{
+              maxWidth: 380,
+              margin: '0 auto 14px',
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '2px solid #facc15',
+              boxShadow: '0 8px 22px rgba(15,23,42,0.18)',
+              background: '#0b1530',
+            }}
+          >
+            <img
+              src="/hero-banner.webp"
+              alt="Bersama FZ — fzhab.online"
+              style={{ width: '100%', height: 'auto', display: 'block' }}
+            />
+          </div>
+
           {/* Bar Status Ringkas */}
           <section className="status-grid">
             <div className="card" style={{ marginBottom: 0, padding: 12 }}>
