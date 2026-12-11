@@ -12,6 +12,7 @@ const execFileAsync = promisify(execFile);
 const STORY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
+const PUBLIC_HUB_URL = (process.env.PUBLIC_HUB_URL || 'https://fzhab.online').trim();
 
 type StoryScene = {
   narration_ms: string;
@@ -308,22 +309,22 @@ export async function renderTikTokVideo(opts: {
 
       if (i === scenes.length - 1) {
         if (playStoreUrl) {
-          // Lencana Google Play Store rasmi gaya gelap + pautan terus ke aplikasi
+          // Lencana Google Play Store rasmi gaya gelap + pautan rasmi https://fzhab.online
           overlayFilters.push(
             `drawbox=x=210:y=1535:w=660:h=110:color=black@0.92:t=fill`,
             `drawbox=x=210:y=1535:w=660:h=110:color=white@0.85:t=3`,
             `drawtext=${fontArg}text='${escapeDrawtext('DAPATKAN DI')}':fontcolor=#cbd5e1:fontsize=24:x=(w-text_w)/2:y=1552`,
             `drawtext=${fontArg}text='${escapeDrawtext('Google Play')}':fontcolor=#4ade80:fontsize=46:x=(w-text_w)/2:y=1582`,
-            `drawbox=x=50:y=1665:w=980:h=110:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN UNTUK TERUS MASUK')}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1682`,
-            `drawtext=${fontArg}text='${escapeDrawtext(playStoreUrl.slice(0, 56))}':fontcolor=#fef08a:fontsize=24:x=(w-text_w)/2:y=1726`
+            `drawbox=x=50:y=1665:w=980:h=118:color=#0284c7@0.92:t=fill`,
+            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1680`,
+            `drawtext=${fontArg}text='${escapeDrawtext(PUBLIC_HUB_URL)}':fontcolor=#fef08a:fontsize=38:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1722`
           );
         } else {
-          // Paparan pautan projek + lencana muat turun jelas di hujung video (tiada tanda ':' mentah!)
+          // Paparan pautan rasmi https://fzhab.online jelas di hujung video
           overlayFilters.push(
-            `drawbox=x=50:y=1585:w=980:h=165:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=36:x=(w-text_w)/2:y=1612`,
-            `drawtext=${fontArg}text='${escapeDrawtext(opts.project.url.slice(0, 56))}':fontcolor=#fef08a:fontsize=26:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1682`
+            `drawbox=x=50:y=1585:w=980:h=170:color=#0284c7@0.92:t=fill`,
+            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=34:x=(w-text_w)/2:y=1610`,
+            `drawtext=${fontArg}text='${escapeDrawtext(PUBLIC_HUB_URL)}':fontcolor=#fef08a:fontsize=44:borderw=3:bordercolor=black:x=(w-text_w)/2:y=1672`
           );
         }
       }
