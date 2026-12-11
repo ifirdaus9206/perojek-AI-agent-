@@ -9,6 +9,7 @@ export async function middleware(req: NextRequest) {
     pathname === '/login' ||
     pathname === '/api/login' ||
     pathname === '/logo-fz.jpg' ||
+    pathname === '/hero-banner.webp' ||
     pathname === '/bio' ||
     pathname.startsWith('/go/')
   ) {
