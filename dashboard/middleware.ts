@@ -4,12 +4,17 @@ import { constantTimeEqual, SESSION_COOKIE, verifySessionToken } from '@/lib/aut
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Benarkan halaman log masuk, endpoint login, logo, dan pautan promosi awam (/bio, /go/*)
+  // Benarkan halaman log masuk, endpoint login, ikon PWA/manifest, logo, dan pautan promosi awam (/bio, /go/*)
   if (
     pathname === '/login' ||
     pathname === '/api/login' ||
     pathname === '/logo-fz.jpg' ||
     pathname === '/hero-banner.webp' ||
+    pathname === '/manifest.json' ||
+    pathname === '/icon-192.png' ||
+    pathname === '/icon-512.png' ||
+    pathname === '/apple-touch-icon.png' ||
+    pathname === '/favicon.ico' ||
     pathname === '/bio' ||
     pathname.startsWith('/go/')
   ) {
