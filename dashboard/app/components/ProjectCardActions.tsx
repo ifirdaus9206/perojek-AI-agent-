@@ -11,9 +11,9 @@ export type PricingTierItem = {
 
 const DEFAULT_TIER_SLOTS: PricingTierItem[] = [
   { name: 'Percuma', price_myr: 0, cycle: 'once' },
-  { name: 'Sederhana', price_myr: 29, cycle: 'monthly' },
+  { name: 'Biasa', price_myr: 29, cycle: 'monthly' },
   { name: 'Pro', price_myr: 59, cycle: 'monthly' },
-  { name: 'VIP Penuh', price_myr: 149, cycle: 'once' },
+  { name: 'Agensi', price_myr: 149, cycle: 'monthly' },
 ];
 
 export function ProjectCardActions({
@@ -183,15 +183,6 @@ export function ProjectCardActions({
           <div className="field form-full">
             <label htmlFor={`edit-url-${project.id}`}>Pautan Aplikasi (HTTPS)</label>
             <input id={`edit-url-${project.id}`} name="url" type="url" defaultValue={project.url} required />
-          </div>
-          <div className="field form-full">
-            <label htmlFor={`edit-cat-${project.id}`}>Kod Kategori ToyyibPay (Pilihan)</label>
-            <input
-              id={`edit-cat-${project.id}`}
-              name="category"
-              defaultValue={project.toyyibpay_category_code ?? ''}
-              placeholder="Kosongkan jika tidak mahu pantau pembayaran"
-            />
           </div>
           <div className="form-full">
             <button type="submit" className="btn btn-primary">

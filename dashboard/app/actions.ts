@@ -152,9 +152,20 @@ export async function addProject(_prev: AddProjectState, formData: FormData): Pr
       .single();
     if (error) return { error: `Gagal simpan projek: ${error.message}` };
 
+    const tiers: PricingTier[] = [];
+    for (let i = 0; i < 4; i++) {
+      const tName = String(formData.get(`tier_name_${i}`) || '').trim();
+      const tPrice = Number(formData.get(`tier_price_${i}`) || 0);
+      const tCycleRaw = String(formData.get(`tier_cycle_${i}`) || 'monthly').trim();
+      const tCycle: PricingTier['cycle'] =
+        tCycleRaw === 'once' || tCycleRaw === 'yearly' ? tCycleRaw : 'monthly';
+      if (tName) {
+        tiers.push({ name: tName, price_myr: Number.isFinite(tPrice) && tPrice >= 0 ? tPrice : 0, cycle: tCycle });
+      }
+    }
     const priceMyr = Number(formData.get('price_myr') || 0);
     const priceCycle = String(formData.get('price_cycle') || 'once').trim();
-    await upsertProjectPricing(data.id, priceMyr, priceCycle);
+    await upsertProjectPricing(data.id, priceMyr, priceCycle, tiers.length ? tiers : undefined);
 
     await db.from('tasks').insert({
       project_id: data.id,
@@ -495,6 +506,7 @@ export async function updateProject(formData: FormData) {
   if (!Number.isFinite(budget) || budget < 0) {
     throw new Error('Had bajet harian mesti nombor 0 atau lebih');
   }
+  const hasCategoryField = formData.has('category');
   const category = String(formData.get('category') || '').trim() || null;
 
   const { error } = await db
@@ -502,7 +514,7 @@ export async function updateProject(formData: FormData) {
     .update({
       name,
       url,
-      toyyibpay_category_code: category,
+      ...(hasCategoryField ? { toyyibpay_category_code: category } : {}),
       daily_budget_myr: budget,
       updated_at: new Date().toISOString(),
     })

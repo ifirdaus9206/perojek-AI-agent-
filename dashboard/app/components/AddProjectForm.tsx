@@ -95,40 +95,55 @@ export function AddProjectForm() {
             </span>
           </div>
 
-          <div className="field">
-            <label htmlFor="price_myr">Harga Jualan di fzhab.online (RM)</label>
-            <input
-              id="price_myr"
-              name="price_myr"
-              type="number"
-              step="1"
-              min="0"
-              defaultValue="0"
-              placeholder="cth: 39 (0 = Percuma)"
-            />
-            <span className="help">
-              Automatik muncul di pusat bayaran ToyyibPay <code>fzhab.online</code>.
+          <div className="field form-full" style={{ background: '#f8fafc', padding: 10, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+            <label style={{ fontWeight: 700, marginBottom: 6, display: 'block' }}>
+              Senarai Harga Jualan di fzhab.online (Percuma · Biasa · Pro · Agensi)
+            </label>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {[
+                { name: 'Percuma', price: 0, cycle: 'once' },
+                { name: 'Biasa', price: 29, cycle: 'monthly' },
+                { name: 'Pro', price: 59, cycle: 'monthly' },
+                { name: 'Agensi', price: 149, cycle: 'monthly' },
+              ].map((slot, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.2fr 0.8fr 1fr',
+                    gap: 6,
+                    alignItems: 'center',
+                  }}
+                >
+                  <input
+                    name={`tier_name_${idx}`}
+                    defaultValue={slot.name}
+                    placeholder={`Pakej ${idx + 1}`}
+                    style={{ fontSize: 13 }}
+                  />
+                  <input
+                    name={`tier_price_${idx}`}
+                    type="number"
+                    step="1"
+                    min="0"
+                    defaultValue={slot.price}
+                    placeholder="RM"
+                    style={{ fontSize: 13 }}
+                  />
+                  <select name={`tier_cycle_${idx}`} defaultValue={slot.cycle} style={{ fontSize: 13 }}>
+                    <option value="once">Seumur Hidup</option>
+                    <option value="monthly">/ bulan</option>
+                    <option value="yearly">/ tahun</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+            <span className="help" style={{ marginTop: 6, display: 'block' }}>
+              Semua bayaran FPX diuruskan secara automatik di satu pusat ToyyibPay <code>fzhab.online</code>. Kosongkan nama pakej jika tidak mahu papar.
             </span>
           </div>
 
-          <div className="field">
-            <label htmlFor="price_cycle">Jenis Bayaran</label>
-            <select id="price_cycle" name="price_cycle" defaultValue="once">
-              <option value="once">Sekali Bayar (Seumur Hidup)</option>
-              <option value="monthly">Bulanan (/ bulan)</option>
-              <option value="yearly">Tahunan (/ tahun)</option>
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="category">Kod Kategori ToyyibPay (Pilihan)</label>
-            <input id="category" name="category" placeholder="cth: ab12cd34 (kosongkan jika tiada)" />
-            <span className="help">
-              Isi hanya jika mahu ejen memantau jualan ToyyibPay aplikasi ini (baca sahaja).
-            </span>
-          </div>
-
-          <div className="field">
+          <div className="field form-full">
             <label htmlFor="budget">Had Bajet Harian AI (RM)</label>
             <input
               id="budget"
