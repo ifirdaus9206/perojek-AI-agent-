@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import {
+  clearProjectTasks,
   decideApproval,
   deleteStoryboardImage,
   deleteTask,
@@ -477,14 +478,24 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {/* ================= TAB 3: TUGAS & LOG AKTIVITI PROJEK INI ================= */}
       {tab === 'tasks' && (
         <section>
-          <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>
-            Rekod Kerja: {activeProject?.name ?? 'Semua'} ({projHistoryTasks.length})
-          </h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>
+              Rekod Kerja: {activeProject?.name ?? 'Semua'} ({projHistoryTasks.length})
+            </h2>
+            {activeProject && projHistoryTasks.length > 0 && (
+              <form action={clearProjectTasks}>
+                <input type="hidden" name="project_id" value={activeProject.id} />
+                <button type="submit" className="btn btn-danger-outline" style={{ fontSize: 12, padding: '5px 10px' }}>
+                  Padam Semua Rekod
+                </button>
+              </form>
+            )}
+          </div>
           <div className="card audit-list">
             {projHistoryTasks.length ? (
-              projHistoryTasks.slice(0, 15).map((t) => {
+              projHistoryTasks.slice(0, 25).map((t) => {
                 const st = taskBadge(t.status);
-                const canDelete = t.status === 'cancelled' || t.status === 'failed';
+                const canDelete = t.status !== 'running' && t.status !== 'queued';
                 return (
                   <div key={t.id} style={{ padding: 10, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
                     <div className="project-row" style={{ alignItems: 'center' }}>

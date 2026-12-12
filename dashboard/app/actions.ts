@@ -436,12 +436,12 @@ export async function deleteTask(formData: FormData) {
   const taskId = String(formData.get('task_id') || '').trim();
   if (!taskId) return;
 
-  // Hanya benarkan padam tugas yang sudah ditolak/dibatalkan atau gagal
+  // Benarkan padam mana-mana rekod tugas yang tidak sedang berjalan
   const { data } = await db
     .from('tasks')
     .delete()
     .eq('id', taskId)
-    .in('status', ['cancelled', 'failed'])
+    .in('status', ['done', 'cancelled', 'failed', 'awaiting_approval'])
     .select('project_id, kind, status')
     .maybeSingle();
 
@@ -452,6 +452,20 @@ export async function deleteTask(formData: FormData) {
       status: data.status,
     });
   }
+  revalidatePath('/');
+}
+
+export async function clearProjectTasks(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  if (!projectId) return;
+
+  await db
+    .from('tasks')
+    .delete()
+    .eq('project_id', projectId)
+    .in('status', ['done', 'cancelled', 'failed']);
+
+  await audit('owner', 'tasks_cleared', projectId, {});
   revalidatePath('/');
 }
 
