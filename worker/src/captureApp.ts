@@ -116,11 +116,46 @@ export async function captureAndAnalyzeApp(project: Project): Promise<AppCapture
       : '';
 
   const playStoreNote = playStoreUrl
-    ? `Aplikasi ini tersedia di Google Play Store (${playStoreUrl}). Babak 4 boleh sebut "Muat turun di Google Play atau klik pautan di bawah!".`
-    : `Aplikasi ini ialah aplikasi web (${project.url}). Babak 4 mesti ajak penonton klik pautan projek di hujung video / bio.`;
+    ? `Aplikasi ini tersedia di Google Play Store (${playStoreUrl}) dan di fzhab.online. Babak 2 mesti sebut "Dapatkan di Google Play atau klik fzhab.online di bio sekarang!".`
+    : `Aplikasi ini ialah aplikasi web di fzhab.online (${project.url}). Babak 2 mesti ajak penonton klik fzhab.online di bio / hujung video sekarang!`;
 
-  const prompt = `Anda ialah pakar produk dan pengarah filem cerita pendek TikTok (16 saat, TEPAT 2 BABAK SAHAJA) untuk PASARAN MALAYSIA.
-Lakukan ANALISIS MENDALAM butiran aplikasi "${project.name}" (${project.url}) berdasarkan teks laman web di bawah, kemudian bina SATU CERITA PENDEK REALISTIK **2 BABAK** (jumlah ~16 saat, ~8 saat setiap babak) tentang kehidupan sebenar peniaga/affiliate Malaysia — TANPA MENUNJUKKAN SKRIN ATAU GAMBAR APLIKASI!
+  const PSYCHO_ANGLES = [
+    {
+      name: 'Sentap Realiti (Pain Mirror)',
+      rule: 'Mulakan dengan soalan/kenyataan pedas yang buat peniaga Malaysia terasa "eh, ni memang aku!" dalam 2 saat pertama (contoh: bukan produk tak laku, tapi cara lama yang makan masa).',
+    },
+    {
+      name: 'Rugi Senyap (Loss Aversion)',
+      rule: 'Fokus pada kerugian senyap setiap hari bila tangguh — duit jualan & masa bersama keluarga terlepas ke kedai pesaing tanpa sedar.',
+    },
+    {
+      name: 'FOMO Pesaing (Social Comparison)',
+      rule: 'Bandingkan peniaga yang masih buat kerja manual sampai lewat malam dengan pesaing yang sudah guna AI senyap-senyap untuk kaut order lebih laju.',
+    },
+    {
+      name: 'Rahsia Terbongkar (Curiosity Gap)',
+      rule: 'Guna gaya pendedahan rahsia ("Patutlah kedai sebelah order tak berhenti, rupa-rupanya...") supaya penonton wajib tonton sampai habis.',
+    },
+    {
+      name: 'Hentikan Scroll (Pattern Interrupt)',
+      rule: 'Mulakan dengan amaran/cabaran berani 3 patah perkataan yang paksa ibu jari berhenti scroll, kemudian bongkar masalah utama peniaga.',
+    },
+    {
+      name: 'Transformasi Emosi Pantas (Instant Relief)',
+      rule: 'Tunjuk kontras emosi mendadak — Babak 1 stres melampau/hampir putus asa, Babak 2 rasa lega luar biasa bila semuanya siap dalam beberapa minit.',
+    },
+    {
+      name: 'Bukti Sosial Malaysia (Trust & Action)',
+      rule: 'Guna nada mesra & meyakinkan bahawa peniaga Malaysia lain sudah beralih ke cara pintar di fzhab.online — giliran penonton pula cuba hari ini.',
+    },
+  ];
+  const chosenPsycho = PSYCHO_ANGLES[pastThemes.length % PSYCHO_ANGLES.length];
+
+  const prompt = `Anda ialah pakar PSIKOLOGI PEMASARAN & pengarah filem iklan pendek TikTok (16 saat, TEPAT 2 BABAK SAHAJA) untuk PASARAN MALAYSIA.
+Lakukan ANALISIS MENDALAM butiran aplikasi "${project.name}" (${project.url}) berdasarkan teks laman web di bawah, kemudian bina SATU CERITA PENDEK REALISTIK **2 BABAK** (jumlah ~16 saat, ~8 saat setiap babak) menggunakan teknik PSIKO TARIK PEMBELI — TANPA MENUNJUKKAN SKRIN ATAU GAMBAR APLIKASI!
+
+TEKNIK PSIKOLOGI WAJIB HARI INI: **${chosenPsycho.name}**
+ARAHAN PSIKOLOGI: ${chosenPsycho.rule}
 
 TEKS LAMAN WEB APLIKASI:
 ${visibleText || existing?.raw_profile || '(tiada teks)'}
@@ -130,20 +165,20 @@ ${playStoreNote}${avoidThemesText}
 
 PERATURAN WAJIB:
 1. TEPAT 2 BABAK SAHAJA (bukan 4 babak). JANGAN tunjuk paparan skrin/interface aplikasi dalam mana-mana babak. Kedua-dua babak ialah **imej cerita filem pendek manusia/situasi sebenar di Malaysia**.
-2. 100% BAHASA MALAYSIA TULEN gaya santai & menyentuh emosi rakyat Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue).
-3. Setiap babak (narration_ms) MESTI sekitar 15 hingga 20 patah perkataan (~7–8 saat bila disebut, jadi 2 babak = ~16 saat padat!).
-4. Babak 1 (~8s — Hook Masalah → Konflik & Tekanan): Mulakan dengan hook masalah harian peniaga/affiliate Malaysia, terus sambung rasa tekanan/kerugian bila cuba buat cara lama seorang diri.
-5. Babak 2 (~8s — Detik Penyelesaian → Hasil & Kejayaan): Watak jumpa jalan penyelesaian pintar (${project.name}), hasil jualan/kerja terus lancar & berjaya, diakhiri ajakan kuat tekan pautan di hujung video / Google Play!
-6. visual_prompt mesti dalam bahasa Inggeris, gaya filem sinematik realistik 9:16 berlatarbelakangkan Malaysia (NO text, NO app UI, NO screenshots).
+2. 100% BAHASA MALAYSIA TULEN gaya santai, sentap, dan menyentuh emosi rakyat Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue).
+3. Setiap babak (narration_ms) MESTI sekitar 15 hingga 20 patah perkataan (~7–8 saat bila disebut, jadi 2 babak = ~16 saat padat & laju!).
+4. Babak 1 (~8s — Hook Psiko Sentap → Konflik & Tekanan): Terus serang titik sakit emosi penonton dalam 2 saat pertama menggunakan teknik **${chosenPsycho.name}** sehingga mereka tidak mampu scroll lalu!
+5. Babak 2 (~8s — Detik Lega & Transformasi → CTA Mendesak ke fzhab.online): Watak beralih kepada jalan pintar (${project.name}), nampak perubahan emosi lega & jualan naik, diakhiri ajakan tegas untuk klik **fzhab.online** di bio / hujung video sekarang!
+6. visual_prompt mesti dalam bahasa Inggeris, gaya filem sinematik realistik 9:16 berlatarbelakangkan Malaysia dengan ekspresi muka emosi yang sangat kuat (NO text, NO app UI, NO screenshots).
 
 Pulangkan HANYA JSON sah tanpa markdown:
 {
   "deep_summary": "Ringkasan mendalam 3-4 ayat Bahasa Malaysia tentang masalah yang diselesaikan oleh aplikasi ini, sasaran pengguna Malaysia, dan nilai utamanya.",
-  "story_theme": "Tajuk pendek tema cerita hari ini (5-8 patah perkataan)",
-  "creative_idea": "Ringkasan jalan cerita pendek 16 saat (2 babak) hari ini dalam Bahasa Malaysia.",
+  "story_theme": "[${chosenPsycho.name}] Tajuk pendek tema cerita hari ini (5-8 patah perkataan)",
+  "creative_idea": "Ringkasan strategi psiko & jalan cerita pendek 16 saat (2 babak) hari ini dalam Bahasa Malaysia.",
   "scenes": [
-    {"title":"Babak 1: Hook Masalah & Konflik Tekanan (8s)","narration_ms":"...","visual_prompt":"..."},
-    {"title":"Babak 2: Detik Penyelesaian & Hasil Kejayaan (8s)","narration_ms":"...","visual_prompt":"..."}
+    {"title":"Babak 1: Hook Psiko & Konflik Tekanan (8s)","narration_ms":"...","visual_prompt":"..."},
+    {"title":"Babak 2: Detik Lega & Ajakan fzhab.online (8s)","narration_ms":"...","visual_prompt":"..."}
   ]
 }`;
 
