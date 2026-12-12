@@ -61,6 +61,10 @@ function formatMyt(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur' });
 }
 
+function downloadHref(url: string, name: string): string {
+  return `/api/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}`;
+}
+
 export type WorkspaceProps = {
   paused: boolean;
   hbCloud: { text: string; cls: string };
@@ -369,14 +373,22 @@ export function MobileWorkspace(props: WorkspaceProps) {
                           style={{ width: '100%', aspectRatio: '9 / 16', borderRadius: 8, background: '#000', display: 'block', marginBottom: 8 }}
                         />
                         {archivedImgs.length > 0 && (
-                          <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
                             {archivedImgs.slice(0, 2).map((iu, idx) => (
-                              <img
-                                key={iu}
-                                src={iu}
-                                alt={`Babak ${idx + 1}`}
-                                style={{ width: '50%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
-                              />
+                              <div key={iu} style={{ display: 'grid', gap: 4 }}>
+                                <img
+                                  src={iu}
+                                  alt={`Babak ${idx + 1}`}
+                                  style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                                />
+                                <a
+                                  href={downloadHref(iu, `${activeProject?.slug || 'fzhab'}-${dayLabel}-babak-${idx + 1}`)}
+                                  className="btn"
+                                  style={{ fontSize: 11, padding: '4px 6px', textAlign: 'center', textDecoration: 'none' }}
+                                >
+                                  ⬇️ Imej {idx + 1}
+                                </a>
+                              </div>
                             ))}
                           </div>
                         )}
@@ -385,12 +397,21 @@ export function MobileWorkspace(props: WorkspaceProps) {
                             Fail PC: <code>projects/{activeProject.slug}/{dayLabel.replace(/\s+/g, '-')}/</code>
                           </div>
                         )}
-                        <form action={deleteVideoAsset}>
-                          <input type="hidden" name="asset_id" value={v.id} />
-                          <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
-                            Padam Video
-                          </button>
-                        </form>
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          <a
+                            href={downloadHref(v.video_url, `${activeProject?.slug || 'fzhab'}-${dayLabel}-video`)}
+                            className="btn btn-primary"
+                            style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
+                          >
+                            ⬇️ Muat Turun Video (MP4)
+                          </a>
+                          <form action={deleteVideoAsset}>
+                            <input type="hidden" name="asset_id" value={v.id} />
+                            <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                              Padam Video
+                            </button>
+                          </form>
+                        </div>
                       </div>
                     );
                   })}
@@ -416,13 +437,22 @@ export function MobileWorkspace(props: WorkspaceProps) {
                         style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 8, display: 'block', marginBottom: 6 }}
                       />
                       <div className="help" style={{ marginBottom: 8 }}>{img.narration_ms}</div>
-                      <form action={deleteStoryboardImage}>
-                        <input type="hidden" name="project_id" value={activeProjectId} />
-                        <input type="hidden" name="image_url" value={img.image_url} />
-                        <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
-                          Padam Imej
-                        </button>
-                      </form>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        <a
+                          href={downloadHref(img.image_url, `${activeProject?.slug || 'fzhab'}-imej-${idx + 1}`)}
+                          className="btn btn-primary"
+                          style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
+                        >
+                          ⬇️ Muat Turun Imej
+                        </a>
+                        <form action={deleteStoryboardImage}>
+                          <input type="hidden" name="project_id" value={activeProjectId} />
+                          <input type="hidden" name="image_url" value={img.image_url} />
+                          <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                            Padam Imej
+                          </button>
+                        </form>
+                      </div>
                     </div>
                   ))}
                 </div>
