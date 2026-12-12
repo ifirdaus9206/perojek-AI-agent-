@@ -15,6 +15,7 @@ export async function middleware(req: NextRequest) {
     pathname === '/icon-512.png' ||
     pathname === '/apple-touch-icon.png' ||
     pathname === '/favicon.ico' ||
+    pathname === '/robots.txt' ||
     pathname === '/bio' ||
     pathname.startsWith('/go/')
   ) {
