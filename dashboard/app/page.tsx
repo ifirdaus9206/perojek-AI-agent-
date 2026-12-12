@@ -83,6 +83,7 @@ export default async function Home() {
 
   const storyboardByProject: Record<string, any> = {};
   const priceByProject: Record<string, { price_myr: number; price_cycle: string }> = {};
+  const tiersByProject: Record<string, Array<{ name: string; price_myr: number; cycle: string }>> = {};
   for (const pr of profileRows ?? []) {
     if (!pr.project_id) continue;
     const vf = (pr.verified_facts as any) ?? {};
@@ -93,6 +94,9 @@ export default async function Home() {
       price_myr: Number(vf.price_myr ?? 0) || 0,
       price_cycle: String(vf.price_cycle ?? 'once'),
     };
+    if (Array.isArray(vf.pricing_tiers)) {
+      tiersByProject[pr.project_id] = vf.pricing_tiers;
+    }
   }
 
   return (
@@ -113,6 +117,7 @@ export default async function Home() {
       auditRows={auditRows ?? []}
       storyboardByProject={storyboardByProject}
       priceByProject={priceByProject}
+      tiersByProject={tiersByProject}
       projectMyrToday={projectMyrToday}
       lastRunByProject={lastRunByProject}
     />

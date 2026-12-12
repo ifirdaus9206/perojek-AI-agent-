@@ -49,9 +49,40 @@ function validatePublicHttpsUrl(raw: string): string {
   return parsed.toString();
 }
 
-async function upsertProjectPricing(projectId: string, priceMyr: number, priceCycle: string): Promise<void> {
-  const safePrice = Number.isFinite(priceMyr) && priceMyr >= 0 ? Math.round(priceMyr * 100) / 100 : 0;
-  const safeCycle = priceCycle === 'monthly' || priceCycle === 'yearly' ? priceCycle : 'once';
+export type PricingTier = {
+  name: string;
+  price_myr: number;
+  cycle: 'once' | 'monthly' | 'yearly';
+};
+
+async function upsertProjectPricing(
+  projectId: string,
+  priceMyr: number,
+  priceCycle: string,
+  tiers?: PricingTier[]
+): Promise<void> {
+  const cleanTiers: PricingTier[] = Array.isArray(tiers)
+    ? tiers
+        .filter((t) => t.name.trim().length > 0 && Number.isFinite(t.price_myr) && t.price_myr >= 0)
+        .slice(0, 4)
+        .map((t) => ({
+          name: t.name.trim().slice(0, 32),
+          price_myr: Math.round(t.price_myr * 100) / 100,
+          cycle: t.cycle === 'monthly' || t.cycle === 'yearly' ? t.cycle : 'once',
+        }))
+    : [];
+
+  const firstPaid = cleanTiers.find((t) => t.price_myr > 0);
+  const safePrice = firstPaid
+    ? firstPaid.price_myr
+    : Number.isFinite(priceMyr) && priceMyr >= 0
+      ? Math.round(priceMyr * 100) / 100
+      : 0;
+  const safeCycle = firstPaid
+    ? firstPaid.cycle
+    : priceCycle === 'monthly' || priceCycle === 'yearly'
+      ? priceCycle
+      : 'once';
   const now = new Date().toISOString();
 
   const { data: existing } = await db
@@ -65,6 +96,7 @@ async function upsertProjectPricing(projectId: string, priceMyr: number, priceCy
     ...prevFacts,
     price_myr: safePrice,
     price_cycle: safeCycle,
+    ...(tiers ? { pricing_tiers: cleanTiers } : {}),
   };
 
   if (existing) {
@@ -463,11 +495,23 @@ export async function updateProject(formData: FormData) {
     .eq('id', projectId);
   if (error) throw new Error(error.message);
 
+  const tiers: PricingTier[] = [];
+  for (let i = 0; i < 4; i++) {
+    const tName = String(formData.get(`tier_name_${i}`) || '').trim();
+    const tPrice = Number(formData.get(`tier_price_${i}`) || 0);
+    const tCycleRaw = String(formData.get(`tier_cycle_${i}`) || 'monthly').trim();
+    const tCycle: PricingTier['cycle'] =
+      tCycleRaw === 'once' || tCycleRaw === 'yearly' ? tCycleRaw : 'monthly';
+    if (tName) {
+      tiers.push({ name: tName, price_myr: Number.isFinite(tPrice) && tPrice >= 0 ? tPrice : 0, cycle: tCycle });
+    }
+  }
+
   const priceMyr = Number(formData.get('price_myr') || 0);
   const priceCycle = String(formData.get('price_cycle') || 'once').trim();
-  await upsertProjectPricing(projectId, priceMyr, priceCycle);
+  await upsertProjectPricing(projectId, priceMyr, priceCycle, tiers);
 
-  await audit('owner', 'project_updated', projectId, { name, url, daily_budget_myr: budget, price_myr: priceMyr, price_cycle: priceCycle });
+  await audit('owner', 'project_updated', projectId, { name, url, daily_budget_myr: budget, tiers_count: tiers.length });
   revalidatePath('/');
 }
 

@@ -78,6 +78,7 @@ export type WorkspaceProps = {
   auditRows: any[];
   storyboardByProject: Record<string, StoryboardData>;
   priceByProject: Record<string, { price_myr: number; price_cycle: string }>;
+  tiersByProject: Record<string, Array<{ name: string; price_myr: number; cycle: string }>>;
   projectMyrToday: Record<string, number>;
   lastRunByProject: Record<string, string>;
 };
@@ -538,6 +539,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
             const budgetMyr = Number(p.daily_budget_myr ?? 0);
             const pct = budgetMyr > 0 ? Math.min(100, Math.round((usedMyr / budgetMyr) * 100)) : 0;
             const pricing = props.priceByProject[p.id] ?? { price_myr: 0, price_cycle: 'once' };
+            const tiers = props.tiersByProject[p.id] ?? [];
             const cycleLabel =
               pricing.price_cycle === 'monthly'
                 ? '/ bulan'
@@ -552,9 +554,17 @@ export function MobileWorkspace(props: WorkspaceProps) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <b>{p.name}</b>
                       <span className={st.cls}>{st.label}</span>
-                      <span className="badge badge-yellow">
-                        {pricing.price_myr > 0 ? `RM${pricing.price_myr} (${cycleLabel})` : 'Percuma'}
-                      </span>
+                      {tiers.length > 0 ? (
+                        tiers.map((t, idx) => (
+                          <span key={idx} className="badge badge-yellow">
+                            {t.name}: {t.price_myr > 0 ? `RM${t.price_myr}` : 'Percuma'}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="badge badge-yellow">
+                          {pricing.price_myr > 0 ? `RM${pricing.price_myr} (${cycleLabel})` : 'Percuma'}
+                        </span>
+                      )}
                     </div>
                     <div style={{ marginTop: 4, wordBreak: 'break-all' }}>
                       <a href={p.url} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontSize: 13 }}>
@@ -570,7 +580,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
                       </div>
                     )}
                   </div>
-                  <ProjectCardActions project={p} pricing={pricing} />
+                  <ProjectCardActions project={p} pricing={pricing} tiers={tiers} />
                 </div>
               </div>
             );

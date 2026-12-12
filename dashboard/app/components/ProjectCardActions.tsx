@@ -3,9 +3,23 @@
 import { useState, useTransition } from 'react';
 import { deleteProject, toggleProjectPause, triggerProjectTask, updateProject } from '../actions';
 
+export type PricingTierItem = {
+  name: string;
+  price_myr: number;
+  cycle: string;
+};
+
+const DEFAULT_TIER_SLOTS: PricingTierItem[] = [
+  { name: 'Percuma', price_myr: 0, cycle: 'once' },
+  { name: 'Sederhana', price_myr: 29, cycle: 'monthly' },
+  { name: 'Pro', price_myr: 59, cycle: 'monthly' },
+  { name: 'VIP Penuh', price_myr: 149, cycle: 'once' },
+];
+
 export function ProjectCardActions({
   project,
   pricing,
+  tiers,
 }: {
   project: {
     id: string;
@@ -20,6 +34,7 @@ export function ProjectCardActions({
     price_myr: number;
     price_cycle: string;
   };
+  tiers?: PricingTierItem[];
 }) {
   const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -116,29 +131,54 @@ export function ProjectCardActions({
               defaultValue={project.daily_budget_myr}
             />
           </div>
-          <div className="field">
-            <label htmlFor={`edit-price-${project.id}`}>Harga di fzhab.online (RM)</label>
-            <input
-              id={`edit-price-${project.id}`}
-              name="price_myr"
-              type="number"
-              step="1"
-              min="0"
-              defaultValue={pricing?.price_myr ?? 0}
-              placeholder="0 = Percuma"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor={`edit-cycle-${project.id}`}>Jenis Bayaran</label>
-            <select
-              id={`edit-cycle-${project.id}`}
-              name="price_cycle"
-              defaultValue={pricing?.price_cycle ?? 'once'}
-            >
-              <option value="once">Sekali Bayar (Seumur Hidup)</option>
-              <option value="monthly">Bulanan (/ bulan)</option>
-              <option value="yearly">Tahunan (/ tahun)</option>
-            </select>
+          <div className="field form-full" style={{ background: '#f8fafc', padding: 10, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+            <label style={{ fontWeight: 700, marginBottom: 6, display: 'block' }}>
+              4 Pakej Harga di fzhab.online (Kosongkan nama pakej jika tak mahu papar)
+            </label>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {[0, 1, 2, 3].map((idx) => {
+                const existing = tiers && tiers.length > 0 ? tiers[idx] : DEFAULT_TIER_SLOTS[idx];
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1.2fr 0.8fr 1fr',
+                      gap: 6,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <input
+                      name={`tier_name_${idx}`}
+                      defaultValue={existing?.name ?? ''}
+                      placeholder={`Pakej ${idx + 1} (cth: ${DEFAULT_TIER_SLOTS[idx].name})`}
+                      style={{ fontSize: 13 }}
+                    />
+                    <input
+                      name={`tier_price_${idx}`}
+                      type="number"
+                      step="1"
+                      min="0"
+                      defaultValue={existing?.price_myr ?? 0}
+                      placeholder="RM"
+                      style={{ fontSize: 13 }}
+                    />
+                    <select
+                      name={`tier_cycle_${idx}`}
+                      defaultValue={existing?.cycle ?? DEFAULT_TIER_SLOTS[idx].cycle}
+                      style={{ fontSize: 13 }}
+                    >
+                      <option value="once">Seumur Hidup</option>
+                      <option value="monthly">/ bulan</option>
+                      <option value="yearly">/ tahun</option>
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+            <span className="help" style={{ marginTop: 6, display: 'block' }}>
+              Semua pakej berbayar (&gt; RM0) akan terus muncul dalam senarai pembayaran ToyyibPay di <code>fzhab.online</code>.
+            </span>
           </div>
           <div className="field form-full">
             <label htmlFor={`edit-url-${project.id}`}>Pautan Aplikasi (HTTPS)</label>
