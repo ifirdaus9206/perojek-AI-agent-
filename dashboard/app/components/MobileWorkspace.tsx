@@ -103,7 +103,10 @@ export function MobileWorkspace(props: WorkspaceProps) {
   const projTasks = props.tasks.filter((t) => !activeProjectId || t.project_id === activeProjectId);
   const projLiveTasks = projTasks.filter((t) => t.status === 'running' || t.status === 'queued');
   const projHistoryTasks = projTasks.filter((t) => t.status !== 'running' && t.status !== 'queued');
-  const projVideos = props.videoAssets.filter((v) => v.project_id === activeProjectId && v.video_url);
+  // Asingkan sepenuhnya: tab 'Imej & Video' HANYA papar video yang SUDAH DILULUSKAN (siap untuk muat turun!)
+  const projVideos = props.videoAssets.filter(
+    (v) => v.project_id === activeProjectId && v.video_url && v.status === 'approved'
+  );
   const projStoryboard = activeProjectId ? props.storyboardByProject[activeProjectId] ?? null : null;
   const projImages = projStoryboard?.scenes ?? [];
   const activeProjectCount = props.projects.filter((p) => p.status === 'active').length;
@@ -348,11 +351,11 @@ export function MobileWorkspace(props: WorkspaceProps) {
             </div>
           </div>
 
-          {/* BAHAGIAN VIDEO SIAP + SUSUNAN HARI 1, HARI 2, ... + BUTANG PADAM VIDEO */}
+          {/* BAHAGIAN VIDEO SIAP MUAT TURUN (HANYA YANG SUDAH DILULUSKAN — BERASINGAN DARIPADA DRAF DI UTAMA) */}
           {(mediaFilter === 'all' || mediaFilter === 'videos') && (
             <div style={{ marginBottom: 16 }}>
-              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#334155' }}>
-                Fail Video Projek ({projVideos.length})
+              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#0f172a' }}>
+                ✅ Video &amp; Imej Siap Muat Turun ({projVideos.length})
               </h3>
               {projVideos.length ? (
                 <div className="media-grid">
@@ -418,7 +421,11 @@ export function MobileWorkspace(props: WorkspaceProps) {
                   })}
                 </div>
               ) : (
-                <div className="card"><span className="help">Belum ada video untuk projek ini.</span></div>
+                <div className="card">
+                  <span className="help">
+                    Belum ada video yang diluluskan untuk projek ini. Luluskan draf video di tab <b>🏠 Utama</b> untuk memindahkannya ke sini (sedia muat turun).
+                  </span>
+                </div>
               )}
             </div>
           )}

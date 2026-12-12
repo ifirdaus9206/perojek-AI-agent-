@@ -392,7 +392,8 @@ export async function decideApproval(formData: FormData) {
       await removeStorageUrls(mediaUrls);
     }
     if (appr.kind === 'video') {
-      await db.from('content_assets').delete().eq('approval_id', id);
+      // Lindungi video yang sudah diluluskan: hanya padam draf yang belum diluluskan
+      await db.from('content_assets').delete().eq('approval_id', id).neq('status', 'approved');
     }
     if (appr.kind === 'storyboard' && appr.project_id) {
       const { data: prof } = await db
