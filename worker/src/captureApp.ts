@@ -271,6 +271,10 @@ Pulangkan HANYA JSON sah tanpa markdown:
   };
 
   const nextThemes = [...pastThemes, storyTheme].slice(-14);
+  const nextScripts = [
+    ...pastScripts,
+    ...scenes.map((s) => s.narration_ms).filter(Boolean),
+  ].slice(-20);
 
   await db.from('project_profiles').upsert({
     project_id: project.id,
@@ -279,6 +283,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
       ...(existing?.verified_facts ?? {}),
       play_store_url: playStoreUrl,
       past_themes: nextThemes,
+      past_scripts: nextScripts,
       storyboard: result,
     },
     updated_at: new Date().toISOString(),

@@ -261,14 +261,17 @@ export async function decideApproval(formData: FormData) {
     }
 
     if (appr.kind === 'storyboard') {
-      // Pemilik luluskan gambar + idea cerita + prompt: terus hantar kesemuanya ke PC Video Studio untuk jadi video!
-      const { data: prof } = await db
-        .from('project_profiles')
-        .select('verified_facts')
-        .eq('project_id', appr.project_id)
-        .maybeSingle();
+      // Baca susunan 2 babak TEPAT daripada tugasan asal (appr.task_id) supaya setiap video ada imej & ayat BERLAINAN!
+      const [{ data: srcTask }, { data: prof }] = await Promise.all([
+        db.from('tasks').select('result').eq('id', appr.task_id).maybeSingle(),
+        db.from('project_profiles').select('verified_facts').eq('project_id', appr.project_id).maybeSingle(),
+      ]);
 
-      const scenes: any[] = (prof?.verified_facts as any)?.storyboard?.scenes ?? [];
+      const taskScenes: any[] = Array.isArray((srcTask?.result as any)?.scenes)
+        ? (srcTask!.result as any).scenes
+        : [];
+      const scenes: any[] =
+        taskScenes.length > 0 ? taskScenes : ((prof?.verified_facts as any)?.storyboard?.scenes ?? []);
       const combinedScript =
         editedSummary ||
         scenes.map((s: any) => s.narration_ms).filter(Boolean).join(' ') ||
@@ -590,6 +593,18 @@ export async function triggerProjectTask(formData: FormData) {
 export async function triggerCaptureApp(formData: FormData) {
   const projectId = String(formData.get('project_id') || '').trim();
   if (!projectId) return;
+
+  // Elak klik berganda bertindih jika projek ini sudah ada capture_app yang sedang berjalan / menunggu
+  const { count } = await db
+    .from('tasks')
+    .select('id', { count: 'exact', head: true })
+    .eq('project_id', projectId)
+    .eq('kind', 'capture_app')
+    .in('status', ['queued', 'running']);
+  if ((count ?? 0) > 0) {
+    revalidatePath('/');
+    return;
+  }
 
   await db.from('tasks').insert({
     project_id: projectId,

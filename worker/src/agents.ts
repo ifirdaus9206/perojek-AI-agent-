@@ -287,6 +287,7 @@ async function captureApp(t: Task): Promise<Outcome> {
       deep_summary: captured.deep_summary,
       creative_idea: captured.creative_idea,
       scenes_count: captured.scenes.length,
+      scenes: captured.scenes,
       captured_at: captured.captured_at,
     },
     approval: {
