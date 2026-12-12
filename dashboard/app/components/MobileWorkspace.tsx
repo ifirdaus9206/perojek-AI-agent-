@@ -8,6 +8,8 @@ import {
   deleteTask,
   deleteVideoAsset,
   retryTask,
+  toggleProjectAutoDaily,
+  toggleVideoPosted,
   triggerCaptureApp,
 } from '../actions';
 import { KillSwitchButton } from './KillSwitchButton';
@@ -71,9 +73,11 @@ export type WorkspaceProps = {
   hbCloud: { text: string; cls: string };
   hbPcVideo: { text: string; cls: string };
   tokensToday: number;
+  tokensYesterday: number;
   tokens7d: number;
   tokens30d: number;
   estTodayMyr: number;
+  estYesterdayMyr: number;
   est7dMyr: number;
   est30dMyr: number;
   projects: any[];
@@ -81,17 +85,22 @@ export type WorkspaceProps = {
   tasks: any[];
   videoAssets: any[];
   auditRows: any[];
+  paymentOrders: any[];
+  totalPaidMyr: number;
   storyboardByProject: Record<string, StoryboardData>;
   priceByProject: Record<string, { price_myr: number; price_cycle: string }>;
   tiersByProject: Record<string, Array<{ name: string; price_myr: number; cycle: string }>>;
+  autoDailyByProject: Record<string, boolean>;
   projectMyrToday: Record<string, number>;
+  projectMyrYesterday: Record<string, number>;
   lastRunByProject: Record<string, string>;
 };
 
 export function MobileWorkspace(props: WorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(props.projects[0]?.id ?? '');
   const [tab, setTab] = useState<'home' | 'media' | 'tasks' | 'projects'>('home');
-  const [mediaFilter, setMediaFilter] = useState<'all' | 'images' | 'videos'>('all');
+  const [videoFilter, setVideoFilter] = useState<'all' | 'unposted' | 'posted'>('all');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const activeProject =
@@ -103,21 +112,51 @@ export function MobileWorkspace(props: WorkspaceProps) {
   const projTasks = props.tasks.filter((t) => !activeProjectId || t.project_id === activeProjectId);
   const projLiveTasks = projTasks.filter((t) => t.status === 'running' || t.status === 'queued');
   const projHistoryTasks = projTasks.filter((t) => t.status !== 'running' && t.status !== 'queued');
-  // Asingkan sepenuhnya: tab 'Imej & Video' HANYA papar video yang SUDAH DILULUSKAN (siap untuk muat turun!)
+  // Asingkan sepenuhnya: tab 'Video Siap' HANYA papar video yang SUDAH DILULUSKAN / SUDAH POS (siap muat turun!)
   const projVideos = props.videoAssets.filter(
-    (v) => v.project_id === activeProjectId && v.video_url && v.status === 'approved'
+    (v) =>
+      v.project_id === activeProjectId &&
+      v.video_url &&
+      (v.status === 'approved' || v.status === 'published')
   );
+  const unpostedCount = projVideos.filter((v) => v.status !== 'published').length;
+  const postedCount = projVideos.filter((v) => v.status === 'published').length;
+  const filteredVideos = projVideos.filter((v) => {
+    if (videoFilter === 'unposted') return v.status !== 'published';
+    if (videoFilter === 'posted') return v.status === 'published';
+    return true;
+  });
   const projStoryboard = activeProjectId ? props.storyboardByProject[activeProjectId] ?? null : null;
   const projImages = projStoryboard?.scenes ?? [];
   const activeProjectCount = props.projects.filter((p) => p.status === 'active').length;
 
   function handleQuickGenerateStory() {
     if (!activeProjectId) return;
+    if (
+      !window.confirm(
+        `Jana 2 babak imej & skrip psiko 16 saat baharu untuk "${activeProject?.name ?? 'projek ini'}"?`
+      )
+    ) {
+      return;
+    }
     const fd = new FormData();
     fd.set('project_id', activeProjectId);
     startTransition(() => {
       void triggerCaptureApp(fd);
     });
+  }
+
+  function handleCopyCaption(id: string, rawCaption: string) {
+    const clean = String(rawCaption || '')
+      .replace(/^\[HARI \d+\]\s*/i, '')
+      .trim();
+    const withLink = clean.includes('fzhab.online')
+      ? clean
+      : `${clean}\n\nKlik pautan rasmi di bio 👉 https://fzhab.online #BersamaFZ #AI #Malaysia`;
+    navigator.clipboard?.writeText(withLink).then(() => {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000);
+    }).catch(() => {});
   }
 
   return (
@@ -177,7 +216,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {/* ================= TAB 1: UTAMA (HARIAN PROJEK INI) ================= */}
       {tab === 'home' && (
         <>
-          {/* Bar Status Ringkas */}
+          {/* Bar Status Ringkas (Kitaran 24 Jam 6:00 pagi – 5:59 pagi MYT + Kos Semalam) */}
           <section className="status-grid">
             <div className="card" style={{ marginBottom: 0, padding: 12 }}>
               <div className="help">Awan Railway 24/7</div>
@@ -188,9 +227,16 @@ export function MobileWorkspace(props: WorkspaceProps) {
               <div style={{ marginTop: 4 }}><span className={props.hbPcVideo.cls}>{props.hbPcVideo.text}</span></div>
             </div>
             <div className="card" style={{ marginBottom: 0, padding: 12 }}>
-              <div className="help">Kos AI Hari Ini</div>
+              <div className="help">Kos Hari Ini (6pg–5:59pg)</div>
               <div style={{ fontSize: 13, marginTop: 4 }}>
                 <b>~RM{props.estTodayMyr.toFixed(2)}</b> <span className="help">({props.tokensToday.toLocaleString('ms-MY')})</span>
+              </div>
+              <div className="help" style={{ fontSize: 11, marginTop: 2 }}>Reset 0 tepat 6:00 pagi</div>
+            </div>
+            <div className="card" style={{ marginBottom: 0, padding: 12 }}>
+              <div className="help">Kos Semalam</div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>
+                <b>~RM{props.estYesterdayMyr.toFixed(2)}</b> <span className="help">({props.tokensYesterday.toLocaleString('ms-MY')})</span>
               </div>
             </div>
           </section>
@@ -328,169 +374,228 @@ export function MobileWorkspace(props: WorkspaceProps) {
               <div className="card"><span className="help">Tiada item menunggu kelulusan untuk projek ini.</span></div>
             )}
           </section>
+
+          {/* BENGKEL SUNTING IMEJ & PROMPT (DIPINDAHKAN KE TAB UTAMA — TIADA SALAH TEKAN DI VIDEO SIAP!) */}
+          <section style={{ marginTop: 14 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>
+              Bengkel Imej &amp; Prompt ({projImages.length})
+            </h2>
+            {projImages.length > 0 && (
+              <div className="media-grid" style={{ marginBottom: 12 }}>
+                {projImages.map((img, idx) => (
+                  <div key={img.id || idx} className="card" style={{ marginBottom: 0, padding: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{img.title || `Babak ${idx + 1}`}</div>
+                    <img
+                      src={img.image_url}
+                      alt={img.title}
+                      style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 8, display: 'block', marginBottom: 6 }}
+                    />
+                    <div className="help" style={{ marginBottom: 8 }}>{img.narration_ms}</div>
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <a
+                        href={downloadHref(img.image_url, `${activeProject?.slug || 'fzhab'}-imej-${idx + 1}`)}
+                        className="btn btn-primary"
+                        style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
+                      >
+                        ⬇️ Muat Turun Imej
+                      </a>
+                      <form
+                        action={deleteStoryboardImage}
+                        onSubmit={(e) => {
+                          if (!window.confirm('Anda pasti mahu memadam imej draf ini?')) e.preventDefault();
+                        }}
+                      >
+                        <input type="hidden" name="project_id" value={activeProjectId} />
+                        <input type="hidden" name="image_url" value={img.image_url} />
+                        <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                          Padam Imej
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeProject && (
+              <div className="card">
+                <StoryboardStudio
+                  projectId={activeProject.id}
+                  projectName={activeProject.name}
+                  initialData={projStoryboard}
+                />
+              </div>
+            )}
+          </section>
         </>
       )}
 
-      {/* ================= TAB 2: IMEJ & VIDEO HARIAN (SATU TEMPAT UNTUK PROJEK INI SAHAJA) ================= */}
+      {/* ================= TAB 2: VIDEO SIAP (100% GALERI MUAT TURUN SAHAJA — TIADA BUTANG JANA!) ================= */}
       {tab === 'media' && (
         <section>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>
-              Galeri Harian: {activeProject?.name ?? 'Pilih Projek'}
+              🎬 Video Siap: {activeProject?.name ?? 'Pilih Projek'}
             </h2>
             <div className="actions-row">
-              <button type="button" className={mediaFilter === 'all' ? 'pill pill-active' : 'pill'} onClick={() => setMediaFilter('all')}>
-                Semua ({projImages.length + projVideos.length})
+              <button type="button" className={videoFilter === 'all' ? 'pill pill-active' : 'pill'} onClick={() => setVideoFilter('all')}>
+                Semua ({projVideos.length})
               </button>
-              <button type="button" className={mediaFilter === 'images' ? 'pill pill-active' : 'pill'} onClick={() => setMediaFilter('images')}>
-                Imej ({projImages.length})
+              <button type="button" className={videoFilter === 'unposted' ? 'pill pill-active' : 'pill'} onClick={() => setVideoFilter('unposted')}>
+                Belum Pos ({unpostedCount})
               </button>
-              <button type="button" className={mediaFilter === 'videos' ? 'pill pill-active' : 'pill'} onClick={() => setMediaFilter('videos')}>
-                Video ({projVideos.length})
+              <button type="button" className={videoFilter === 'posted' ? 'pill pill-active' : 'pill'} onClick={() => setVideoFilter('posted')}>
+                Sudah Pos ({postedCount})
               </button>
             </div>
           </div>
 
-          {/* BAHAGIAN VIDEO SIAP MUAT TURUN (HANYA YANG SUDAH DILULUSKAN — BERASINGAN DARIPADA DRAF DI UTAMA) */}
-          {(mediaFilter === 'all' || mediaFilter === 'videos') && (
-            <div style={{ marginBottom: 16 }}>
-              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#0f172a' }}>
-                ✅ Video &amp; Imej Siap Muat Turun ({projVideos.length})
-              </h3>
-              {projVideos.length ? (
-                <div className="media-grid">
-                  {projVideos.map((v) => {
-                    const dayMatch = String(v.caption || '').match(/^\[(HARI \d+)\]/i);
-                    const dayLabel = dayMatch ? dayMatch[1] : v.status === 'approved' ? 'Diluluskan' : 'Draf';
-                    const archivedImgs: string[] = Array.isArray(v.claim_warnings)
-                      ? v.claim_warnings.filter((u: any) => typeof u === 'string' && u.startsWith('https://'))
-                      : [];
-                    return (
-                      <div key={v.id} className="card" style={{ marginBottom: 0, padding: 10 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                          <span className={dayMatch ? 'badge badge-green' : 'badge badge-slate'}>{dayLabel}</span>
-                          <span className="help">{formatMyt(v.created_at).split(',')[0]}</span>
-                        </div>
-                        <video
-                          src={v.video_url}
-                          controls
-                          style={{ width: '100%', aspectRatio: '9 / 16', borderRadius: 8, background: '#000', display: 'block', marginBottom: 8 }}
-                        />
-                        {archivedImgs.length > 0 && (
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-                            {archivedImgs.slice(0, 2).map((iu, idx) => (
-                              <div key={iu} style={{ display: 'grid', gap: 4 }}>
-                                <img
-                                  src={iu}
-                                  alt={`Babak ${idx + 1}`}
-                                  style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
-                                />
-                                <a
-                                  href={downloadHref(iu, `${activeProject?.slug || 'fzhab'}-${dayLabel}-babak-${idx + 1}`)}
-                                  className="btn"
-                                  style={{ fontSize: 11, padding: '4px 6px', textAlign: 'center', textDecoration: 'none' }}
-                                >
-                                  ⬇️ Imej {idx + 1}
-                                </a>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {dayMatch && activeProject && (
-                          <div className="help" style={{ marginBottom: 6, wordBreak: 'break-all' }}>
-                            Fail PC: <code>projects/{activeProject.slug}/{dayLabel.replace(/\s+/g, '-')}/</code>
-                          </div>
-                        )}
-                        <div style={{ display: 'grid', gap: 6 }}>
-                          <a
-                            href={downloadHref(v.video_url, `${activeProject?.slug || 'fzhab'}-${dayLabel}-video`)}
-                            className="btn btn-primary"
-                            style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
-                          >
-                            ⬇️ Muat Turun Video (MP4)
-                          </a>
-                          <form action={deleteVideoAsset}>
-                            <input type="hidden" name="asset_id" value={v.id} />
-                            <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
-                              Padam Video
-                            </button>
-                          </form>
-                        </div>
+          {filteredVideos.length ? (
+            <div className="media-grid">
+              {filteredVideos.map((v) => {
+                const dayMatch = String(v.caption || '').match(/^\[(HARI \d+)\]/i);
+                const dayLabel = dayMatch ? dayMatch[1] : 'Siap';
+                const isPosted = v.status === 'published';
+                const archivedImgs: string[] = Array.isArray(v.claim_warnings)
+                  ? v.claim_warnings.filter((u: any) => typeof u === 'string' && u.startsWith('https://'))
+                  : [];
+                return (
+                  <div key={v.id} className="card" style={{ marginBottom: 0, padding: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <span className="badge badge-green">{dayLabel}</span>
+                        <span className={isPosted ? 'badge badge-slate' : 'badge badge-yellow'}>
+                          {isPosted ? '✅ Sudah Pos' : '⏳ Belum Pos'}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="card">
-                  <span className="help">
-                    Belum ada video yang diluluskan untuk projek ini. Luluskan draf video di tab <b>🏠 Utama</b> untuk memindahkannya ke sini (sedia muat turun).
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* BAHAGIAN IMEJ CERITA + BUTANG PADAM IMEJ & SUSUN */}
-          {(mediaFilter === 'all' || mediaFilter === 'images') && (
-            <div>
-              <h3 style={{ fontSize: 14, margin: '0 0 8px', color: '#334155' }}>Imej Cerita Semasa ({projImages.length})</h3>
-              {projImages.length ? (
-                <div className="media-grid" style={{ marginBottom: 12 }}>
-                  {projImages.map((img, idx) => (
-                    <div key={img.id || idx} className="card" style={{ marginBottom: 0, padding: 10 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{img.title || `Babak ${idx + 1}`}</div>
-                      <img
-                        src={img.image_url}
-                        alt={img.title}
-                        style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 8, display: 'block', marginBottom: 6 }}
-                      />
-                      <div className="help" style={{ marginBottom: 8 }}>{img.narration_ms}</div>
-                      <div style={{ display: 'grid', gap: 6 }}>
-                        <a
-                          href={downloadHref(img.image_url, `${activeProject?.slug || 'fzhab'}-imej-${idx + 1}`)}
-                          className="btn btn-primary"
-                          style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
-                        >
-                          ⬇️ Muat Turun Imej
-                        </a>
-                        <form action={deleteStoryboardImage}>
-                          <input type="hidden" name="project_id" value={activeProjectId} />
-                          <input type="hidden" name="image_url" value={img.image_url} />
-                          <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
-                            Padam Imej
-                          </button>
-                        </form>
-                      </div>
+                      <span className="help">{formatMyt(v.created_at).split(',')[0]}</span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="card"><span className="help">Belum ada imej cerita. Tekan butang di bawah untuk jana 2 babak cerita 16 saat baharu!</span></div>
-              )}
-
-              {activeProject && (
-                <div className="card">
-                  <StoryboardStudio
-                    projectId={activeProject.id}
-                    projectName={activeProject.name}
-                    initialData={projStoryboard}
-                  />
-                </div>
-              )}
+                    <video
+                      src={v.video_url}
+                      controls
+                      style={{ width: '100%', aspectRatio: '9 / 16', borderRadius: 8, background: '#000', display: 'block', marginBottom: 8 }}
+                    />
+                    {archivedImgs.length > 0 && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                        {archivedImgs.slice(0, 2).map((iu, idx) => (
+                          <div key={iu} style={{ display: 'grid', gap: 4 }}>
+                            <img
+                              src={iu}
+                              alt={`Babak ${idx + 1}`}
+                              style={{ width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                            />
+                            <a
+                              href={downloadHref(iu, `${activeProject?.slug || 'fzhab'}-${dayLabel}-babak-${idx + 1}`)}
+                              className="btn"
+                              style={{ fontSize: 11, padding: '4px 6px', textAlign: 'center', textDecoration: 'none' }}
+                            >
+                              ⬇️ Imej {idx + 1}
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <a
+                        href={downloadHref(v.video_url, `${activeProject?.slug || 'fzhab'}-${dayLabel}-video`)}
+                        className="btn btn-primary"
+                        style={{ width: '100%', fontSize: 12, padding: '7px 8px', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}
+                      >
+                        ⬇️ Muat Turun Video (MP4)
+                      </a>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}
+                        onClick={() => handleCopyCaption(v.id, v.caption)}
+                      >
+                        {copiedId === v.id ? '✅ Kapsyen Disalin!' : '📋 Salin Kapsyen TikTok'}
+                      </button>
+                      <form action={toggleVideoPosted}>
+                        <input type="hidden" name="asset_id" value={v.id} />
+                        <input type="hidden" name="status" value={v.status} />
+                        <button type="submit" className="btn" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                          {isPosted ? '↩️ Tanda Belum Pos' : '✅ Tanda Sudah Pos TikTok'}
+                        </button>
+                      </form>
+                      <form
+                        action={deleteVideoAsset}
+                        onSubmit={(e) => {
+                          if (!window.confirm(`Anda pasti mahu memadam video ${dayLabel} ini? Fail akan dipadam terus.`)) {
+                            e.preventDefault();
+                          }
+                        }}
+                      >
+                        <input type="hidden" name="asset_id" value={v.id} />
+                        <button type="submit" className="btn btn-danger-outline" style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}>
+                          Padam Video
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="card">
+              <span className="help">
+                Belum ada video siap untuk paparan ini. Bina, sunting, dan luluskan video di tab <b>🏠 Utama</b> untuk memindahkannya ke sini (sedia muat turun).
+              </span>
             </div>
           )}
         </section>
       )}
 
-      {/* ================= TAB 3: TUGAS & LOG AKTIVITI PROJEK INI ================= */}
+      {/* ================= TAB 3: TUGAS, JUALAN FPX & LOG AKTIVITI ================= */}
       {tab === 'tasks' && (
         <section>
+          {/* Rekod Jualan FPX Terkini daripada fzhab.online */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>
+              💳 Jualan FPX (`fzhab.online`)
+            </h2>
+            <span className="badge badge-green">
+              Berjaya: RM{props.totalPaidMyr.toFixed(2)}
+            </span>
+          </div>
+          <div className="card audit-list" style={{ marginBottom: 16 }}>
+            {props.paymentOrders.length ? (
+              props.paymentOrders.slice(0, 12).map((o) => {
+                const isPaid = o.status === 'paid';
+                return (
+                  <div key={o.id} style={{ padding: 9, background: isPaid ? '#f0fdf4' : '#f8fafc', border: `1px solid ${isPaid ? '#86efac' : '#e2e8f0'}`, borderRadius: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <b style={{ fontSize: 13 }}>
+                        {o.customer_name || o.email} · RM{(Number(o.amount_sen ?? 0) / 100).toFixed(2)}
+                      </b>
+                      <span className={isPaid ? 'badge badge-green' : 'badge badge-yellow'}>
+                        {isPaid ? `✅ Dibayar (${String(o.plan_id || '').toUpperCase()})` : '⏳ Belum Selesai'}
+                      </span>
+                    </div>
+                    <div className="help" style={{ marginTop: 3 }}>
+                      {o.email} · {o.plan_label || o.plan_id} · {formatMyt(o.paid_at || o.created_at)}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <span className="help">Belum ada transaksi FPX di fzhab.online. Sebaik pelanggan membayar, rekod akan terus muncul di sini.</span>
+            )}
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>
               Rekod Kerja: {activeProject?.name ?? 'Semua'} ({projHistoryTasks.length})
             </h2>
             {activeProject && projHistoryTasks.length > 0 && (
-              <form action={clearProjectTasks}>
+              <form
+                action={clearProjectTasks}
+                onSubmit={(e) => {
+                  if (!window.confirm(`Padam semua ${projHistoryTasks.length} rekod kerja lama bagi projek ini?`)) {
+                    e.preventDefault();
+                  }
+                }}
+              >
                 <input type="hidden" name="project_id" value={activeProject.id} />
                 <button type="submit" className="btn btn-danger-outline" style={{ fontSize: 12, padding: '5px 10px' }}>
                   Padam Semua Rekod
@@ -584,10 +689,12 @@ export function MobileWorkspace(props: WorkspaceProps) {
           {props.projects.map((p) => {
             const st = projectStatusBadge(p.status);
             const usedMyr = props.projectMyrToday[p.id] ?? 0;
+            const yestMyr = props.projectMyrYesterday[p.id] ?? 0;
             const budgetMyr = Number(p.daily_budget_myr ?? 0);
             const pct = budgetMyr > 0 ? Math.min(100, Math.round((usedMyr / budgetMyr) * 100)) : 0;
             const pricing = props.priceByProject[p.id] ?? { price_myr: 0, price_cycle: 'once' };
             const tiers = props.tiersByProject[p.id] ?? [];
+            const isAutoDaily = props.autoDailyByProject[p.id] === true;
             const cycleLabel =
               pricing.price_cycle === 'monthly'
                 ? '/ bulan'
@@ -602,6 +709,9 @@ export function MobileWorkspace(props: WorkspaceProps) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <b>{p.name}</b>
                       <span className={st.cls}>{st.label}</span>
+                      <span className={isAutoDaily ? 'badge badge-green' : 'badge badge-slate'}>
+                        {isAutoDaily ? 'Auto Harian: HIDUP' : 'Mod Manual'}
+                      </span>
                       {tiers.length > 0 ? (
                         tiers.map((t, idx) => (
                           <span key={idx} className="badge badge-yellow">
@@ -620,7 +730,16 @@ export function MobileWorkspace(props: WorkspaceProps) {
                       </a>
                     </div>
                     <div className="help" style={{ marginTop: 4 }}>
-                      Jalan terakhir: {formatMyt(props.lastRunByProject[p.id])} · Bajet: RM{usedMyr.toFixed(2)} / {budgetMyr > 0 ? `RM${budgetMyr.toFixed(2)}` : 'Tiada had'}
+                      Hari Ini (6pg): RM{usedMyr.toFixed(2)} · Semalam: RM{yestMyr.toFixed(2)} · Had: {budgetMyr > 0 ? `RM${budgetMyr.toFixed(2)}` : 'Tiada had'}
+                    </div>
+                    <div style={{ marginTop: 6 }}>
+                      <form action={toggleProjectAutoDaily}>
+                        <input type="hidden" name="project_id" value={p.id} />
+                        <input type="hidden" name="auto_daily" value={isAutoDaily ? 'false' : 'true'} />
+                        <button type="submit" className="btn" style={{ fontSize: 11, padding: '4px 8px' }}>
+                          {isAutoDaily ? 'Tukar ke Mod Manual' : 'Hidupkan Auto Harian (1/hari)'}
+                        </button>
+                      </form>
                     </div>
                     {budgetMyr > 0 && (
                       <div className="progress-track">
@@ -645,7 +764,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
           </button>
           <button type="button" className={tab === 'media' ? 'nav-tab nav-tab-active' : 'nav-tab'} onClick={() => setTab('media')}>
             <span>🎬</span>
-            <span>Imej &amp; Video</span>
+            <span>Video Siap</span>
           </button>
           <button type="button" className={tab === 'tasks' ? 'nav-tab nav-tab-active' : 'nav-tab'} onClick={() => setTab('tasks')}>
             <span>📋</span>

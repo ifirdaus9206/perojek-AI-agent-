@@ -5,31 +5,43 @@ import { notifyOwner } from './notify.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const DAILY_TOKEN_CAP = Number(process.env.LLM_DAILY_TOKEN_CAP || 2_000_000);
-// Kadar anggaran kos Gemini Flash Lite (RM setiap 1 juta token gabungan)
-const EST_MYR_PER_MILLION_TOKENS = Number(process.env.EST_MYR_PER_MILLION_TOKENS || 1.5);
+// Kadar anggaran tepat Gemini Flash Lite (RM setiap 1 juta token input vs output)
+const EST_MYR_PER_M_INPUT = Number(process.env.EST_MYR_PER_M_INPUT || 0.45);
+const EST_MYR_PER_M_OUTPUT = Number(process.env.EST_MYR_PER_M_OUTPUT || 1.8);
 let warned80Date = '';
 
-function mytDayStartIso(): { dateKey: string; startUtcIso: string } {
+// Kitaran 24 jam rasmi MYT: 6:00 pagi hingga 5:59 pagi keesokan hari (reset tepat 6:00 pagi MYT)
+function myt6amCycleStartIso(): { dateKey: string; startUtcIso: string } {
   const now = new Date();
   const mytOffsetMs = 8 * 60 * 60 * 1000;
   const mytNow = new Date(now.getTime() + mytOffsetMs);
+  if (mytNow.getUTCHours() < 6) {
+    mytNow.setUTCDate(mytNow.getUTCDate() - 1);
+  }
   const dateKey = mytNow.toISOString().slice(0, 10);
-  mytNow.setUTCHours(0, 0, 0, 0);
+  mytNow.setUTCHours(6, 0, 0, 0);
   const startUtcIso = new Date(mytNow.getTime() - mytOffsetMs).toISOString();
   return { dateKey, startUtcIso };
 }
 
-async function tokensUsedToday(projectId?: string | null): Promise<number> {
-  const { startUtcIso } = mytDayStartIso();
+async function usageToday(projectId?: string | null): Promise<{ tokens: number; estMyr: number }> {
+  const { startUtcIso } = myt6amCycleStartIso();
   let query = db.from('usage').select('tokens_in, tokens_out').gte('created_at', startUtcIso);
   if (projectId) {
     query = query.eq('project_id', projectId);
   }
   const { data } = await query;
-  return (data ?? []).reduce((sum, r) => sum + r.tokens_in + r.tokens_out, 0);
+  let tokensIn = 0;
+  let tokensOut = 0;
+  for (const r of data ?? []) {
+    tokensIn += r.tokens_in ?? 0;
+    tokensOut += r.tokens_out ?? 0;
+  }
+  const estMyr = (tokensIn / 1_000_000) * EST_MYR_PER_M_INPUT + (tokensOut / 1_000_000) * EST_MYR_PER_M_OUTPUT;
+  return { tokens: tokensIn + tokensOut, estMyr };
 }
 
-// Penguatkuasaan had bajet harian projek di backend (auto-jeda projek jika bajet habis)
+// Penguatkuasaan had bajet harian projek di backend (kitaran 6:00 pagi – 5:59 pagi MYT)
 async function enforceProjectDailyBudget(projectId: string | null): Promise<void> {
   if (!projectId) return;
   const { data: proj } = await db
@@ -41,8 +53,7 @@ async function enforceProjectDailyBudget(projectId: string | null): Promise<void
   const budgetMyr = Number(proj?.daily_budget_myr ?? 0);
   if (budgetMyr <= 0) return;
 
-  const projTokens = await tokensUsedToday(projectId);
-  const estMyr = (projTokens / 1_000_000) * EST_MYR_PER_MILLION_TOKENS;
+  const { tokens: projTokens, estMyr } = await usageToday(projectId);
 
   if (estMyr >= budgetMyr) {
     await db
@@ -78,7 +89,7 @@ export async function ask(opts: {
   user: string;
   maxTokens?: number;
 }): Promise<string> {
-  const usedBefore = await tokensUsedToday();
+  const { tokens: usedBefore } = await usageToday();
   if (usedBefore >= DAILY_TOKEN_CAP) {
     await notifyOwner(
       `[Hab Ejen · HAD TOKEN 100%]\nPenggunaan hari ini (${usedBefore.toLocaleString()}) mencapai had ${DAILY_TOKEN_CAP.toLocaleString()}.`
@@ -111,7 +122,7 @@ export async function ask(opts: {
   });
 
   const usedAfter = usedBefore + tokensIn + tokensOut;
-  const { dateKey } = mytDayStartIso();
+  const { dateKey } = myt6amCycleStartIso();
   if (usedAfter >= DAILY_TOKEN_CAP * 0.8 && warned80Date !== dateKey) {
     warned80Date = dateKey;
     await notifyOwner(

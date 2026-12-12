@@ -484,6 +484,54 @@ export async function clearProjectTasks(formData: FormData) {
   revalidatePath('/');
 }
 
+export async function toggleVideoPosted(formData: FormData) {
+  const assetId = String(formData.get('asset_id') || '').trim();
+  const currentStatus = String(formData.get('status') || '').trim();
+  if (!assetId) return;
+
+  const nextStatus = currentStatus === 'published' ? 'approved' : 'published';
+  await db
+    .from('content_assets')
+    .update({ status: nextStatus, updated_at: new Date().toISOString() })
+    .eq('id', assetId)
+    .in('status', ['approved', 'published']);
+
+  revalidatePath('/');
+}
+
+export async function toggleProjectAutoDaily(formData: FormData) {
+  const projectId = String(formData.get('project_id') || '').trim();
+  const nextVal = String(formData.get('auto_daily') || '') === 'true';
+  if (!projectId) return;
+
+  const now = new Date().toISOString();
+  const { data: existing } = await db
+    .from('project_profiles')
+    .select('verified_facts')
+    .eq('project_id', projectId)
+    .maybeSingle();
+
+  const prevFacts = (existing?.verified_facts as any) ?? {};
+  const nextFacts = { ...prevFacts, auto_daily: nextVal };
+
+  if (existing) {
+    await db
+      .from('project_profiles')
+      .update({ verified_facts: nextFacts, updated_at: now })
+      .eq('project_id', projectId);
+  } else {
+    await db.from('project_profiles').insert({
+      project_id: projectId,
+      raw_profile: '',
+      verified_facts: nextFacts,
+      updated_at: now,
+    });
+  }
+
+  await audit('owner', nextVal ? 'project_auto_daily_on' : 'project_auto_daily_off', projectId, {});
+  revalidatePath('/');
+}
+
 export async function toggleProjectPause(formData: FormData) {
   const projectId = String(formData.get('project_id') || '').trim();
   const currentStatus = String(formData.get('status') || '').trim();
