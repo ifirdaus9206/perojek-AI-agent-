@@ -77,6 +77,7 @@ export type WorkspaceProps = {
   videoAssets: any[];
   auditRows: any[];
   storyboardByProject: Record<string, StoryboardData>;
+  priceByProject: Record<string, { price_myr: number; price_cycle: string }>;
   projectMyrToday: Record<string, number>;
   lastRunByProject: Record<string, string>;
 };
@@ -509,21 +510,13 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {tab === 'projects' && (
         <section>
           <div className="card" style={{ display: 'grid', gap: 6 }}>
-            <b>Pautan Promosi Awam (Untuk TikTok Bio &amp; Link Pendek)</b>
+            <b>Pautan Rasmi Pelanggan &amp; Pembayaran</b>
             <div className="help">
-              Halaman Bio Semua App (tanpa log masuk):{' '}
-              <a href="/bio" target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: 600 }}>
-                https://hab-agent-ifirdaus9206.vercel.app/bio
+              Portal Awam FZHub (untuk Bio TikTok &amp; bayaran FPX):{' '}
+              <a href="https://fzhab.online" target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: 600 }}>
+                https://fzhab.online
               </a>
             </div>
-            {activeProject && (
-              <div className="help">
-                Pautan Terus Projek Ini:{' '}
-                <a href={`/go/${activeProject.slug}`} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontWeight: 600 }}>
-                  https://hab-agent-ifirdaus9206.vercel.app/go/{activeProject.slug}
-                </a>
-              </div>
-            )}
           </div>
 
           <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -544,6 +537,13 @@ export function MobileWorkspace(props: WorkspaceProps) {
             const usedMyr = props.projectMyrToday[p.id] ?? 0;
             const budgetMyr = Number(p.daily_budget_myr ?? 0);
             const pct = budgetMyr > 0 ? Math.min(100, Math.round((usedMyr / budgetMyr) * 100)) : 0;
+            const pricing = props.priceByProject[p.id] ?? { price_myr: 0, price_cycle: 'once' };
+            const cycleLabel =
+              pricing.price_cycle === 'monthly'
+                ? '/ bulan'
+                : pricing.price_cycle === 'yearly'
+                  ? '/ tahun'
+                  : 'Seumur Hidup';
 
             return (
               <div key={p.id} className="card">
@@ -552,6 +552,9 @@ export function MobileWorkspace(props: WorkspaceProps) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <b>{p.name}</b>
                       <span className={st.cls}>{st.label}</span>
+                      <span className="badge badge-yellow">
+                        {pricing.price_myr > 0 ? `RM${pricing.price_myr} (${cycleLabel})` : 'Percuma'}
+                      </span>
                     </div>
                     <div style={{ marginTop: 4, wordBreak: 'break-all' }}>
                       <a href={p.url} target="_blank" rel="noreferrer" style={{ color: '#0284c7', fontSize: 13 }}>
@@ -567,7 +570,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
                       </div>
                     )}
                   </div>
-                  <ProjectCardActions project={p} />
+                  <ProjectCardActions project={p} pricing={pricing} />
                 </div>
               </div>
             );

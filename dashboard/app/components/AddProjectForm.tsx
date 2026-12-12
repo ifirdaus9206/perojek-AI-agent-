@@ -96,6 +96,31 @@ export function AddProjectForm() {
           </div>
 
           <div className="field">
+            <label htmlFor="price_myr">Harga Jualan di fzhab.online (RM)</label>
+            <input
+              id="price_myr"
+              name="price_myr"
+              type="number"
+              step="1"
+              min="0"
+              defaultValue="0"
+              placeholder="cth: 39 (0 = Percuma)"
+            />
+            <span className="help">
+              Automatik muncul di pusat bayaran ToyyibPay <code>fzhab.online</code>.
+            </span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="price_cycle">Jenis Bayaran</label>
+            <select id="price_cycle" name="price_cycle" defaultValue="once">
+              <option value="once">Sekali Bayar (Seumur Hidup)</option>
+              <option value="monthly">Bulanan (/ bulan)</option>
+              <option value="yearly">Tahunan (/ tahun)</option>
+            </select>
+          </div>
+
+          <div className="field">
             <label htmlFor="category">Kod Kategori ToyyibPay (Pilihan)</label>
             <input id="category" name="category" placeholder="cth: ab12cd34 (kosongkan jika tiada)" />
             <span className="help">

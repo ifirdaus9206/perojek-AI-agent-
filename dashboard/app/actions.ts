@@ -49,6 +49,39 @@ function validatePublicHttpsUrl(raw: string): string {
   return parsed.toString();
 }
 
+async function upsertProjectPricing(projectId: string, priceMyr: number, priceCycle: string): Promise<void> {
+  const safePrice = Number.isFinite(priceMyr) && priceMyr >= 0 ? Math.round(priceMyr * 100) / 100 : 0;
+  const safeCycle = priceCycle === 'monthly' || priceCycle === 'yearly' ? priceCycle : 'once';
+  const now = new Date().toISOString();
+
+  const { data: existing } = await db
+    .from('project_profiles')
+    .select('verified_facts')
+    .eq('project_id', projectId)
+    .maybeSingle();
+
+  const prevFacts = (existing?.verified_facts as any) ?? {};
+  const nextFacts = {
+    ...prevFacts,
+    price_myr: safePrice,
+    price_cycle: safeCycle,
+  };
+
+  if (existing) {
+    await db
+      .from('project_profiles')
+      .update({ verified_facts: nextFacts, updated_at: now })
+      .eq('project_id', projectId);
+  } else {
+    await db.from('project_profiles').insert({
+      project_id: projectId,
+      raw_profile: '',
+      verified_facts: nextFacts,
+      updated_at: now,
+    });
+  }
+}
+
 export type AddProjectState = { error?: string; ok?: string } | null;
 
 export async function addProject(_prev: AddProjectState, formData: FormData): Promise<AddProjectState> {
@@ -86,6 +119,10 @@ export async function addProject(_prev: AddProjectState, formData: FormData): Pr
       .select('id')
       .single();
     if (error) return { error: `Gagal simpan projek: ${error.message}` };
+
+    const priceMyr = Number(formData.get('price_myr') || 0);
+    const priceCycle = String(formData.get('price_cycle') || 'once').trim();
+    await upsertProjectPricing(data.id, priceMyr, priceCycle);
 
     await db.from('tasks').insert({
       project_id: data.id,
@@ -426,7 +463,11 @@ export async function updateProject(formData: FormData) {
     .eq('id', projectId);
   if (error) throw new Error(error.message);
 
-  await audit('owner', 'project_updated', projectId, { name, url, daily_budget_myr: budget });
+  const priceMyr = Number(formData.get('price_myr') || 0);
+  const priceCycle = String(formData.get('price_cycle') || 'once').trim();
+  await upsertProjectPricing(projectId, priceMyr, priceCycle);
+
+  await audit('owner', 'project_updated', projectId, { name, url, daily_budget_myr: budget, price_myr: priceMyr, price_cycle: priceCycle });
   revalidatePath('/');
 }
 

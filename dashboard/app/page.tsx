@@ -82,10 +82,17 @@ export default async function Home() {
   }
 
   const storyboardByProject: Record<string, any> = {};
+  const priceByProject: Record<string, { price_myr: number; price_cycle: string }> = {};
   for (const pr of profileRows ?? []) {
-    if (pr.project_id && (pr.verified_facts as any)?.storyboard) {
-      storyboardByProject[pr.project_id] = (pr.verified_facts as any).storyboard;
+    if (!pr.project_id) continue;
+    const vf = (pr.verified_facts as any) ?? {};
+    if (vf.storyboard) {
+      storyboardByProject[pr.project_id] = vf.storyboard;
     }
+    priceByProject[pr.project_id] = {
+      price_myr: Number(vf.price_myr ?? 0) || 0,
+      price_cycle: String(vf.price_cycle ?? 'once'),
+    };
   }
 
   return (
@@ -105,6 +112,7 @@ export default async function Home() {
       videoAssets={videoAssets ?? []}
       auditRows={auditRows ?? []}
       storyboardByProject={storyboardByProject}
+      priceByProject={priceByProject}
       projectMyrToday={projectMyrToday}
       lastRunByProject={lastRunByProject}
     />

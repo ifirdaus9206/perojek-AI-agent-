@@ -5,6 +5,7 @@ import { deleteProject, toggleProjectPause, triggerProjectTask, updateProject } 
 
 export function ProjectCardActions({
   project,
+  pricing,
 }: {
   project: {
     id: string;
@@ -14,6 +15,10 @@ export function ProjectCardActions({
     status: string;
     toyyibpay_category_code: string | null;
     daily_budget_myr: number;
+  };
+  pricing?: {
+    price_myr: number;
+    price_cycle: string;
   };
 }) {
   const [editing, setEditing] = useState(false);
@@ -110,6 +115,30 @@ export function ProjectCardActions({
               min="0"
               defaultValue={project.daily_budget_myr}
             />
+          </div>
+          <div className="field">
+            <label htmlFor={`edit-price-${project.id}`}>Harga di fzhab.online (RM)</label>
+            <input
+              id={`edit-price-${project.id}`}
+              name="price_myr"
+              type="number"
+              step="1"
+              min="0"
+              defaultValue={pricing?.price_myr ?? 0}
+              placeholder="0 = Percuma"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor={`edit-cycle-${project.id}`}>Jenis Bayaran</label>
+            <select
+              id={`edit-cycle-${project.id}`}
+              name="price_cycle"
+              defaultValue={pricing?.price_cycle ?? 'once'}
+            >
+              <option value="once">Sekali Bayar (Seumur Hidup)</option>
+              <option value="monthly">Bulanan (/ bulan)</option>
+              <option value="yearly">Tahunan (/ tahun)</option>
+            </select>
           </div>
           <div className="field form-full">
             <label htmlFor={`edit-url-${project.id}`}>Pautan Aplikasi (HTTPS)</label>
