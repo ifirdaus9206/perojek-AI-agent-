@@ -11,6 +11,7 @@ const execFileAsync = promisify(execFile);
 
 const STORY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
+const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL || 'gemini-omni-1.2-flash';
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
 const PUBLIC_HUB_URL = (process.env.PUBLIC_HUB_URL || 'https://fzhab.online').trim();
 
@@ -28,6 +29,83 @@ function getAi(): GoogleGenAI {
     throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di PC worker/.env');
   }
   return new GoogleGenAI({ apiKey });
+}
+
+function getOmniVideoAi(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di PC worker/.env');
+  }
+  return new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+}
+
+// Jana klip VIDEO AI BERGERAK sebenar 9:16 menggunakan Gemini Omni 1.2 Flash (Image-to-Video atau Text-to-Video)
+async function generateAiVideoClip(
+  visualPrompt: string,
+  durationSec: number,
+  outMp4Path: string,
+  firstFrameImgPath?: string
+): Promise<boolean> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return false;
+    const omniAi = getOmniVideoAi();
+
+    const clampedSec = Math.max(4, Math.min(10, Math.ceil(durationSec)));
+    const inputParts: any[] = [];
+    let promptText = `${visualPrompt || 'Cinematic vertical 9:16 Malaysian entrepreneur story scene'}. Smooth natural human motion, realistic cinematic camera movement, Malaysian setting, strictly NO text, NO subtitles, NO watermark.`;
+
+    if (firstFrameImgPath) {
+      try {
+        const uploaded = await omniAi.files.upload({
+          file: firstFrameImgPath,
+          config: { mimeType: 'image/jpeg' },
+        });
+        if (uploaded?.uri) {
+          inputParts.push({
+            type: 'image',
+            uri: uploaded.uri,
+            mime_type: uploaded.mimeType || 'image/jpeg',
+          });
+          promptText = `${promptText} Use this image as the starting frame and bring the scene to life with natural realistic motion.`;
+        }
+      } catch (upErr) {
+        console.warn('Muat naik first-frame dilangkau, terus guna text-to-video:', upErr);
+      }
+    }
+
+    inputParts.push({ type: 'text', text: promptText });
+
+    const inter: any = await (omniAi.interactions as any).create({
+      model: VIDEO_MODEL,
+      input: inputParts,
+      response_format: {
+        type: 'video',
+        delivery: 'uri',
+        aspect_ratio: '9:16',
+        duration: `${clampedSec}s`,
+        resolution: process.env.GEMINI_VIDEO_RES || '720p',
+      },
+    });
+
+    const uri: string | undefined = inter?.output_video?.uri;
+    if (!uri) return false;
+
+    const dlUrl = uri.includes('alt=media') ? uri : `${uri}${uri.includes('?') ? '&' : '?'}alt=media`;
+    const r = await fetch(dlUrl, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!r.ok) return false;
+
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.byteLength < 20_000) return false;
+    await fs.writeFile(outMp4Path, buf);
+    return true;
+  } catch (err) {
+    console.warn('Gagal jana video bergerak Gemini Omni 1.2 Flash (guna sandaran):', err);
+    return false;
+  }
 }
 
 async function checkFfmpeg(): Promise<void> {
@@ -290,15 +368,29 @@ export async function renderTikTokVideo(opts: {
         }
       }
 
-      const [hasPexels, hasAudio] = await Promise.all([
-        downloadedCustomImg ? Promise.resolve(false) : fetchPexelsPortraitVideo(scene.pexels_query, brollPath),
-        generateMalayTts(ai, scene.narration_ms, wavPath),
-      ]);
+      // 1. Jana suara latar Bahasa Malaysia dahulu untuk tahu tempoh sebenar babak
+      const hasAudio = await generateMalayTts(ai, scene.narration_ms, wavPath);
+      const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 6.0;
+      const frames = Math.max(60, Math.round(durationSec * 30));
+
+      // 2. Utamakan VIDEO AI BERGERAK sebenar (Gemini Omni 1.2 Flash: imej → video atau teks → video!)
+      const hasAiVideo = await generateAiVideoClip(
+        scene.visual_prompt || scene.narration_ms,
+        durationSec,
+        brollPath,
+        downloadedCustomImg ? imgPath : undefined
+      );
+
+      const hasPexels = hasAiVideo
+        ? true
+        : downloadedCustomImg
+          ? false
+          : await fetchPexelsPortraitVideo(scene.pexels_query, brollPath);
 
       const hasImg =
-        downloadedCustomImg || (!hasPexels ? await generateSceneImage(ai, scene.visual_prompt, imgPath) : false);
-      const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 4.0;
-      const frames = Math.max(60, Math.round(durationSec * 30));
+        hasPexels
+          ? false
+          : downloadedCustomImg || (await generateSceneImage(ai, scene.visual_prompt, imgPath));
 
       // Sari kata dinamik 3 patah perkataan + tajuk atas + hujung video (pautan projek & lencana Google Play jika ada)
       const overlayFilters: string[] = [
