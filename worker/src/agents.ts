@@ -297,6 +297,54 @@ async function captureApp(t: Task): Promise<Outcome> {
   };
 }
 
+// Kajian & Penyelidikan Ayat Pos Psiko + Hashtag Campuran Viral (Bisnes + Umum) + Skor Tontonan 1-10
+async function researchViralPostPack(p: { id: string; name: string; url: string }, script: string): Promise<string> {
+  try {
+    const raw = await ask({
+      projectId: p.id,
+      agent: 'pakar-viral',
+      system: SYSTEM_MS,
+      user: `Anda ialah pakar algoritma TikTok Malaysia & psikologi pemasaran viral.
+Kaji skrip video bagi projek "${p.name}" di bawah, kemudian hasilkan PAKEJ POS MEDIA SOSIAL untuk memaksimumkan tontonan (FYP):
+
+SKRIP VIDEO:
+${script.slice(0, 800)}
+
+ARAHAN WAJIB:
+1. "psycho_caption": Tulis ayat pos TikTok 2-3 baris dalam 100% BAHASA MALAYSIA TULEN yang PSIKO pembaca (sentap realiti / rasa rugi kalau terlepas / buat orang berhenti scroll & terus klik) dan diakhiri ajakan klik https://fzhab.online di bio.
+2. "viral_score": Beri skor kajian potensi tontonan tinggi daripada 1 hingga 10 (nombor bulat 1-10, contoh 8 atau 9).
+3. "review_note": Ulasan ringkas 1-2 ayat Bahasa Malaysia kenapa gabungan hook video & hashtag ini kuat untuk tarik tontonan tinggi di media sosial.
+4. "hashtags_business": Tepat 5 hashtag bisnes/usahawan/affiliate Malaysia tontonan tinggi (contoh: #bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia).
+5. "hashtags_general": Tepat 5 hashtag CAMPURAN UMUM viral Malaysia supaya BUKAN orang bisnes sahaja yang nampak dan tontonan jauh lebih besar (contoh: #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #inspirasiharian).
+
+Pulangkan HANYA JSON sah tanpa markdown:
+{"psycho_caption":"...","viral_score":9,"review_note":"...","hashtags_business":["#..."],"hashtags_general":["#..."]}`,
+      maxTokens: 700,
+    });
+
+    const cleaned = raw.replace(/```json|```/gi, '').trim();
+    const parsed = JSON.parse(cleaned);
+    const score = Math.max(1, Math.min(10, Math.round(Number(parsed?.viral_score) || 8)));
+    const review = String(parsed?.review_note || 'Hook psiko kuat digabung dengan hashtag campuran FYP untuk capaian luas.').trim();
+    const cap = String(parsed?.psycho_caption || '').trim();
+    const bizTags: string[] = Array.isArray(parsed?.hashtags_business)
+      ? parsed.hashtags_business.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
+      : ['#bisnesonline', '#usahawanmalaysia', '#peniagamalaysia', '#tipniaga', '#affiliatemalaysia'];
+    const genTags: string[] = Array.isArray(parsed?.hashtags_general)
+      ? parsed.hashtags_general.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
+      : ['#fypmalaysia', '#tiktokmalaysia', '#ceritakita', '#tipshidup', '#malaysiatiktok'];
+
+    if (cap) {
+      const finalCap = cap.includes('fzhab.online') ? cap : `${cap}\n\n👉 https://fzhab.online`;
+      return `${finalCap}\n\n${[...bizTags, ...genTags].join(' ')}\n\n[SKOR_VIRAL:${score}/10]\n[ULASAN:${review}]\n[TAG_BISNES:${bizTags.join(' ')}]\n[TAG_CAMPURAN:${genTags.join(' ')}]`;
+    }
+  } catch (err) {
+    console.warn('Kajian kapsyen viral guna sandaran:', err);
+  }
+
+  return `Ramai masih buat cara lama sampai penat, sedangkan pesaing dah jauh ke depan guna AI. Tengok sendiri macam mana ${p.name} mudahkan kerja anda hari ini!\n\n👉 https://fzhab.online\n\n#bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #malaysiatiktok\n\n[SKOR_VIRAL:8/10]\n[ULASAN:Gabungan ayat psiko FOMO bersama 5 hashtag bisnes dan 5 hashtag umum FYP Malaysia untuk meluaskan tontonan.]\n[TAG_BISNES:#bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia]\n[TAG_CAMPURAN:#fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #malaysiatiktok]`;
+}
+
 // PC Studio Video (WORKER_ROLE=pc-video): render MP4 1080x1920 di PC & muat naik untuk pratonton
 async function videoGen(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
@@ -317,18 +365,25 @@ async function videoGen(t: Task): Promise<Outcome> {
     throw new NonRetryableError('Skrip video atau papan cerita kosong — tidak dapat render');
   }
 
-  const rendered = await renderTikTokVideo({
-    project: p,
-    script: script || customScenes!.map((s: any) => s.narration_ms).join(' '),
-    assetId: assetId || t.id,
-    customScenes,
-  });
+  const finalScript = script || customScenes!.map((s: any) => s.narration_ms).join(' ');
+  const [rendered, researchedCaption] = await Promise.all([
+    renderTikTokVideo({
+      project: p,
+      script: finalScript,
+      assetId: assetId || t.id,
+      customScenes,
+    }),
+    researchViralPostPack(p, finalScript),
+  ]);
+
+  caption = researchedCaption || caption;
 
   if (assetId) {
     await db
       .from('content_assets')
       .update({
         video_url: rendered.publicUrl,
+        caption,
         status: 'video_ready',
         updated_at: new Date().toISOString(),
       })

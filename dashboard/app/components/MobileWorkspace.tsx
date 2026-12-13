@@ -68,6 +68,45 @@ function downloadHref(url: string, name: string): string {
   return `/api/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}`;
 }
 
+function parseViralPack(rawCaption: string) {
+  const text = String(rawCaption || '');
+  const scoreMatch = text.match(/\[SKOR_VIRAL:(\d+)\/10\]/i);
+  const reviewMatch = text.match(/\[ULASAN:([^\]]+)\]/i);
+  const bizMatch = text.match(/\[TAG_BISNES:([^\]]+)\]/i);
+  const mixMatch = text.match(/\[TAG_CAMPURAN:([^\]]+)\]/i);
+
+  const score = scoreMatch ? Math.max(1, Math.min(10, Number(scoreMatch[1]))) : 8;
+  const review =
+    reviewMatch?.[1]?.trim() ||
+    'Gabungan ayat psiko sentap bersama hashtag bisnes & hashtag umum FYP Malaysia untuk meluaskan capaian tontonan.';
+  const bizTags =
+    bizMatch?.[1]?.trim() ||
+    '#bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia';
+  const mixTags =
+    mixMatch?.[1]?.trim() ||
+    '#fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #malaysiatiktok';
+
+  const cleanBody = text
+    .replace(/^\[HARI \d+\]\s*/i, '')
+    .replace(/\[SKOR_VIRAL:[^\]]+\]/gi, '')
+    .replace(/\[ULASAN:[^\]]+\]/gi, '')
+    .replace(/\[TAG_BISNES:[^\]]+\]/gi, '')
+    .replace(/\[TAG_CAMPURAN:[^\]]+\]/gi, '')
+    .trim();
+
+  const hasLink = cleanBody.includes('fzhab.online');
+  const hasHash = cleanBody.includes('#');
+  const fullCopy = [
+    cleanBody || 'Tonton sampai habis — cara pintar jimat masa & naikkan jualan hari ini!',
+    hasLink ? '' : '👉 https://fzhab.online',
+    hasHash ? '' : `${bizTags} ${mixTags}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  return { score, review, bizTags, mixTags, fullCopy };
+}
+
 export type WorkspaceProps = {
   paused: boolean;
   hbCloud: { text: string; cls: string };
@@ -101,6 +140,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
   const [tab, setTab] = useState<'home' | 'media' | 'tasks' | 'projects'>('home');
   const [videoFilter, setVideoFilter] = useState<'all' | 'unposted' | 'posted'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [postModalVideo, setPostModalVideo] = useState<{ id: string; label: string; caption: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const activeProject =
@@ -147,13 +187,8 @@ export function MobileWorkspace(props: WorkspaceProps) {
   }
 
   function handleCopyCaption(id: string, rawCaption: string) {
-    const clean = String(rawCaption || '')
-      .replace(/^\[HARI \d+\]\s*/i, '')
-      .trim();
-    const withLink = clean.includes('fzhab.online')
-      ? clean
-      : `${clean}\n\nKlik pautan rasmi di bio 👉 https://fzhab.online #BersamaFZ #AI #Malaysia`;
-    navigator.clipboard?.writeText(withLink).then(() => {
+    const pack = parseViralPack(rawCaption);
+    navigator.clipboard?.writeText(pack.fullCopy).then(() => {
       setCopiedId(id);
       setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000);
     }).catch(() => {});
@@ -456,14 +491,16 @@ export function MobileWorkspace(props: WorkspaceProps) {
                 const dayMatch = String(v.caption || '').match(/^\[(HARI \d+)\]/i);
                 const dayLabel = dayMatch ? dayMatch[1] : 'Siap';
                 const isPosted = v.status === 'published';
+                const pack = parseViralPack(v.caption);
                 const archivedImgs: string[] = Array.isArray(v.claim_warnings)
                   ? v.claim_warnings.filter((u: any) => typeof u === 'string' && u.startsWith('https://'))
                   : [];
                 return (
                   <div key={v.id} className="card" style={{ marginBottom: 0, padding: 10 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                         <span className="badge badge-green">{dayLabel}</span>
+                        <span className="badge badge-yellow">🔥 Skor {pack.score}/10</span>
                         <span className={isPosted ? 'badge badge-slate' : 'badge badge-yellow'}>
                           {isPosted ? '✅ Sudah Pos' : '⏳ Belum Pos'}
                         </span>
@@ -506,10 +543,10 @@ export function MobileWorkspace(props: WorkspaceProps) {
                       <button
                         type="button"
                         className="btn"
-                        style={{ width: '100%', fontSize: 12, padding: '6px 8px' }}
-                        onClick={() => handleCopyCaption(v.id, v.caption)}
+                        style={{ width: '100%', fontSize: 12, padding: '7px 8px', background: '#fef9c3', borderColor: '#facc15', color: '#854d0e', fontWeight: 700 }}
+                        onClick={() => setPostModalVideo({ id: v.id, label: dayLabel, caption: v.caption })}
                       >
-                        {copiedId === v.id ? '✅ Kapsyen Disalin!' : '📋 Salin Kapsyen TikTok'}
+                        ✨ Ayat Pos Psiko &amp; Hashtag ({pack.score}/10)
                       </button>
                       <form action={toggleVideoPosted}>
                         <input type="hidden" name="asset_id" value={v.id} />
@@ -754,6 +791,100 @@ export function MobileWorkspace(props: WorkspaceProps) {
           })}
         </section>
       )}
+
+      {/* Pop-up Mesej Ayat Pos Psiko, Hashtag Campuran & Skor Kajian 1-10 */}
+      {postModalVideo && (() => {
+        const pack = parseViralPack(postModalVideo.caption);
+        return (
+          <div
+            onClick={() => setPostModalVideo(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15,23,42,0.72)',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 14,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="card"
+              style={{
+                width: '100%',
+                maxWidth: 480,
+                maxHeight: '86vh',
+                overflowY: 'auto',
+                padding: 16,
+                marginBottom: 0,
+                display: 'grid',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b style={{ fontSize: 15 }}>✨ Pakej Pos Media Sosial ({postModalVideo.label})</b>
+                <button type="button" className="btn" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setPostModalVideo(null)}>
+                  Tutup
+                </button>
+              </div>
+
+              {/* Skor Kajian Tontonan Tinggi 1-10 */}
+              <div style={{ padding: 10, borderRadius: 8, background: '#f0fdf4', border: '1px solid #86efac' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <b style={{ fontSize: 13, color: '#166534' }}>📊 Skor Kajian Potensi Tontonan</b>
+                  <span className="badge badge-green" style={{ fontSize: 13 }}>{pack.score} / 10</span>
+                </div>
+                <div className="progress-track" style={{ marginBottom: 6 }}>
+                  <div className="progress-bar" style={{ width: `${pack.score * 10}%`, background: pack.score >= 8 ? '#16a34a' : '#eab308' }} />
+                </div>
+                <div style={{ fontSize: 12, color: '#14532d', lineHeight: 1.45 }}>{pack.review}</div>
+              </div>
+
+              {/* Ayat Pos Psiko + Hashtag Siap Tampal */}
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>📝 Ayat Pos Psiko (Siap Tampal di TikTok / Reels):</div>
+                <textarea
+                  readOnly
+                  rows={6}
+                  value={pack.fullCopy}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: 10,
+                    borderRadius: 8,
+                    border: '1px solid #cbd5e1',
+                    background: '#f8fafc',
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+
+              {/* Pecahan Hashtag Bisnes vs Campuran Umum */}
+              <div style={{ display: 'grid', gap: 6, fontSize: 12 }}>
+                <div style={{ padding: 8, borderRadius: 6, background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                  <b>💼 Hashtag Bisnes:</b> <span style={{ color: '#1e40af' }}>{pack.bizTags}</span>
+                </div>
+                <div style={{ padding: 8, borderRadius: 6, background: '#fefce8', border: '1px solid #fde047' }}>
+                  <b>🌍 Hashtag Campuran Umum (Besar Tontonan FYP):</b> <span style={{ color: '#854d0e' }}>{pack.mixTags}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', padding: '10px 12px', fontSize: 14 }}
+                onClick={() => handleCopyCaption(postModalVideo.id, postModalVideo.caption)}
+              >
+                {copiedId === postModalVideo.id ? '✅ Berjaya Disalin — Sedia Tampal di TikTok!' : '📋 Salin Semua (Ayat Psiko + Hashtag)'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Bar Navigasi Bawah Gaya Aplikasi Mudah Alih */}
       <nav className="bottom-nav" aria-label="Navigasi Utama">
