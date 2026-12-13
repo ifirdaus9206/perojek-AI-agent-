@@ -262,11 +262,12 @@ async function generateSceneImage(ai: GoogleGenAI, visualPrompt: string, imgPath
   }
 }
 
-// 3. Suara latar Bahasa Malaysia semula jadi (Gemini TTS — BACA TEPAT AYAT SAHAJA, TIADA MERAPU)
+// 3. Suara latar Bahasa Malaysia semula jadi (Gemini TTS v1beta — BACA TEPAT AYAT SAHAJA, TIADA MERAPU)
 async function generateMalayTts(ai: GoogleGenAI, narrationMs: string, wavPath: string): Promise<boolean> {
   try {
     const cleanText = narrationMs.replace(/["*#`]/g, '').replace(/\s+/g, ' ').trim();
-    const res = await ai.models.generateContent({
+    const ttsAi = getOmniVideoAi();
+    const res = await ttsAi.models.generateContent({
       model: TTS_MODEL,
       contents: cleanText,
       config: {
@@ -429,6 +430,8 @@ export async function renderTikTokVideo(opts: {
           '-y',
           '-stream_loop', '-1', '-i', brollPath,
           ...(hasAudio ? ['-i', wavPath] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']),
+          '-map', '0:v:0',
+          '-map', '1:a:0',
           '-vf', `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,${overlayChain}`,
           '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
           '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '128k',
