@@ -13,6 +13,9 @@ const STORY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
 const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL || 'gemini-omni-1.2-flash';
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
+// Mod jimat kos lalai ('jimat' = imej AI murah + gerakan FFmpeg/Pexels percuma, jimat >90% kos!)
+// Pilihan lain: 'hybrid' (4s video AI pada Babak 1 sahaja, jimat ~75%) atau 'omni' (penuh, kos tinggi)
+const VIDEO_ENGINE = (process.env.VIDEO_ENGINE || 'jimat').toLowerCase();
 const PUBLIC_HUB_URL = (process.env.PUBLIC_HUB_URL || 'https://fzhab.online').trim();
 
 type StoryScene = {
@@ -374,13 +377,17 @@ export async function renderTikTokVideo(opts: {
       const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 6.0;
       const frames = Math.max(60, Math.round(durationSec * 30));
 
-      // 2. Utamakan VIDEO AI BERGERAK sebenar (Gemini Omni 1.2 Flash: imej → video atau teks → video!)
-      const hasAiVideo = await generateAiVideoClip(
-        scene.visual_prompt || scene.narration_ms,
-        durationSec,
-        brollPath,
-        downloadedCustomImg ? imgPath : undefined
-      );
+      // 2. Pilih enjin visual ikut mod kos (lalai: 'jimat' — jimat >90% kos berbanding Omni 1.2 Flash!)
+      let hasAiVideo = false;
+      if (VIDEO_ENGINE === 'omni' || (VIDEO_ENGINE === 'hybrid' && i === 0)) {
+        const omniSec = VIDEO_ENGINE === 'hybrid' ? 4 : durationSec;
+        hasAiVideo = await generateAiVideoClip(
+          scene.visual_prompt || scene.narration_ms,
+          omniSec,
+          brollPath,
+          downloadedCustomImg ? imgPath : undefined
+        );
+      }
 
       const hasPexels = hasAiVideo
         ? true
@@ -393,31 +400,22 @@ export async function renderTikTokVideo(opts: {
           ? false
           : downloadedCustomImg || (await generateSceneImage(ai, scene.visual_prompt, imgPath));
 
-      // Sari kata dinamik 3 patah perkataan + tajuk atas + hujung video (pautan projek & lencana Google Play jika ada)
+      // Gaya TikTok Organik (ANTI-SEKAT <30 VIEWS): TIADA kotak tajuk iklan besar di atas!
+      // Hanya sari kata kuning dinamik gaya FYP + sebutan halus fzhab.online di 3 saat terakhir sahaja
       const overlayFilters: string[] = [
         ...buildDynamicSubtitleFilters(scene.narration_ms, durationSec, fontArg),
-        `drawbox=x=40:y=80:w=740:h=74:color=black@0.55:t=fill`,
-        `drawtext=${fontArg}text='${escapeDrawtext(opts.project.name.slice(0, 26))}':fontcolor=white:fontsize=34:x=70:y=98`,
       ];
 
       if (i === scenes.length - 1) {
+        const ctaStart = Math.max(0, durationSec - 3.2).toFixed(2);
+        const cleanDomain = PUBLIC_HUB_URL.replace(/^https?:\/\//i, '');
         if (playStoreUrl) {
-          // Lencana Google Play Store rasmi gaya gelap + pautan rasmi https://fzhab.online
           overlayFilters.push(
-            `drawbox=x=210:y=1535:w=660:h=110:color=black@0.92:t=fill`,
-            `drawbox=x=210:y=1535:w=660:h=110:color=white@0.85:t=3`,
-            `drawtext=${fontArg}text='${escapeDrawtext('DAPATKAN DI')}':fontcolor=#cbd5e1:fontsize=24:x=(w-text_w)/2:y=1552`,
-            `drawtext=${fontArg}text='${escapeDrawtext('Google Play')}':fontcolor=#4ade80:fontsize=46:x=(w-text_w)/2:y=1582`,
-            `drawbox=x=50:y=1665:w=980:h=118:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=1680`,
-            `drawtext=${fontArg}text='${escapeDrawtext(PUBLIC_HUB_URL)}':fontcolor=#fef08a:fontsize=38:borderw=2:bordercolor=black:x=(w-text_w)/2:y=1722`
+            `drawtext=${fontArg}text='${escapeDrawtext(`Google Play  •  ${cleanDomain}`)}':fontcolor=#fef08a:fontsize=34:borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=14:x=(w-text_w)/2:y=1660:enable='gte(t,${ctaStart})'`
           );
         } else {
-          // Paparan pautan rasmi https://fzhab.online jelas di hujung video
           overlayFilters.push(
-            `drawbox=x=50:y=1585:w=980:h=170:color=#0284c7@0.92:t=fill`,
-            `drawtext=${fontArg}text='${escapeDrawtext('TEKAN PAUTAN DI BIO / LAYARI')}':fontcolor=white:fontsize=34:x=(w-text_w)/2:y=1610`,
-            `drawtext=${fontArg}text='${escapeDrawtext(PUBLIC_HUB_URL)}':fontcolor=#fef08a:fontsize=44:borderw=3:bordercolor=black:x=(w-text_w)/2:y=1672`
+            `drawtext=${fontArg}text='${escapeDrawtext(cleanDomain)}':fontcolor=#fef08a:fontsize=38:borderw=3:bordercolor=black:box=1:boxcolor=black@0.55:boxborderw=16:x=(w-text_w)/2:y=1665:enable='gte(t,${ctaStart})'`
           );
         }
       }
