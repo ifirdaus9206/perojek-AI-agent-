@@ -13,11 +13,13 @@ import { runTask, Outcome } from './agents.js';
 import { schedule } from './scheduler.js';
 import { isNonRetryableError } from './errors.js';
 import { notifyOwner } from './notify.js';
+import { archiveOldAssetsToDrive } from './driveArchive.js';
 
 const POLL_MS = 5000;
 const SCHEDULE_EVERY_MS = 60_000;
 const REAP_EVERY_MS = 5 * 60_000;
 const HEARTBEAT_EVERY_MS = 30_000;
+const ARCHIVE_EVERY_MS = 30 * 60_000;
 const WORKER_ROLE: WorkerRole = process.env.WORKER_ROLE === 'pc-video' ? 'pc-video' : 'cloud';
 const WORKER_ID =
   process.env.RAILWAY_REPLICA_ID || `${WORKER_ROLE}-${os.hostname()}-${process.pid}`;
@@ -104,6 +106,7 @@ async function main() {
   let lastSchedule = 0;
   let lastReap = 0;
   let lastHeartbeat = 0;
+  let lastArchive = 0;
 
   while (running) {
     try {
@@ -112,6 +115,11 @@ async function main() {
       if (nowMs - lastHeartbeat > HEARTBEAT_EVERY_MS) {
         lastHeartbeat = nowMs;
         await updateHeartbeat(WORKER_ID, WORKER_ROLE);
+      }
+
+      if (WORKER_ROLE === 'pc-video' && nowMs - lastArchive > ARCHIVE_EVERY_MS) {
+        lastArchive = nowMs;
+        await archiveOldAssetsToDrive().catch((e) => console.warn('[DriveArchive] Ralat semakan arkib:', e));
       }
 
       if (WORKER_ROLE === 'cloud' && nowMs - lastReap > REAP_EVERY_MS) {
