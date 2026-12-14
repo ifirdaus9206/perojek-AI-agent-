@@ -13,9 +13,9 @@ const STORY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-lite-image';
 const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL || 'gemini-omni-1.2-flash';
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
-// Mod jimat kos lalai ('jimat' = imej AI murah + gerakan FFmpeg/Pexels percuma, jimat >90% kos!)
-// Pilihan lain: 'hybrid' (4s video AI pada Babak 1 sahaja, jimat ~75%) atau 'omni' (penuh, kos tinggi)
-const VIDEO_ENGINE = (process.env.VIDEO_ENGINE || 'jimat').toLowerCase();
+// Mod lalai: 'omni-jimat' = 100% VIDEO AI BERGERAK SEBENAR (Gemini Omni 1.2 Flash 360p x 4s/babak — jimat ~75%-85% kos berbanding 720p 10s!)
+// Pilihan lain: 'omni-hd' (720p penuh), 'hybrid' (4s video AI pada Babak 1 sahaja), atau 'jimat' (imej/Pexels sahaja)
+const VIDEO_ENGINE = (process.env.VIDEO_ENGINE || 'omni-jimat').toLowerCase();
 const PUBLIC_HUB_URL = (process.env.PUBLIC_HUB_URL || 'https://fzhab.online').trim();
 
 type StoryScene = {
@@ -47,14 +47,15 @@ async function generateAiVideoClip(
   visualPrompt: string,
   durationSec: number,
   outMp4Path: string,
-  firstFrameImgPath?: string
+  firstFrameImgPath?: string,
+  resolution: '360p' | '720p' = '360p'
 ): Promise<boolean> {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return false;
     const omniAi = getOmniVideoAi();
 
-    const clampedSec = Math.max(4, Math.min(10, Math.ceil(durationSec)));
+    const clampedSec = Math.max(3, Math.min(10, Math.ceil(durationSec)));
     const inputParts: any[] = [];
     let promptText = `${visualPrompt || 'Cinematic vertical 9:16 Malaysian entrepreneur story scene'}. Smooth natural human motion, realistic cinematic camera movement, Malaysian setting, strictly NO text, NO subtitles, NO watermark.`;
 
@@ -87,7 +88,7 @@ async function generateAiVideoClip(
         delivery: 'uri',
         aspect_ratio: '9:16',
         duration: `${clampedSec}s`,
-        resolution: process.env.GEMINI_VIDEO_RES || '720p',
+        resolution: process.env.GEMINI_VIDEO_RES || resolution,
       },
     });
 
@@ -377,15 +378,18 @@ export async function renderTikTokVideo(opts: {
       const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 6.0;
       const frames = Math.max(60, Math.round(durationSec * 30));
 
-      // 2. Pilih enjin visual ikut mod kos (lalai: 'jimat' — jimat >90% kos berbanding Omni 1.2 Flash!)
+      // 2. Pilih enjin visual ikut mod kos (lalai: 'omni-jimat' — 100% VIDEO AI BERGERAK 360p x 4s/babak, jimat ~75%-85% kos!)
       let hasAiVideo = false;
-      if (VIDEO_ENGINE === 'omni' || (VIDEO_ENGINE === 'hybrid' && i === 0)) {
-        const omniSec = VIDEO_ENGINE === 'hybrid' ? 4 : durationSec;
+      if (VIDEO_ENGINE === 'omni-jimat' || VIDEO_ENGINE === 'omni' || VIDEO_ENGINE === 'omni-hd' || (VIDEO_ENGINE === 'hybrid' && i === 0)) {
+        const isHd = VIDEO_ENGINE === 'omni-hd' || VIDEO_ENGINE === 'omni';
+        const omniSec = isHd ? durationSec : 4;
+        const omniRes: '360p' | '720p' = isHd ? '720p' : '360p';
         hasAiVideo = await generateAiVideoClip(
           scene.visual_prompt || scene.narration_ms,
           omniSec,
           brollPath,
-          downloadedCustomImg ? imgPath : undefined
+          downloadedCustomImg ? imgPath : undefined,
+          omniRes
         );
       }
 
