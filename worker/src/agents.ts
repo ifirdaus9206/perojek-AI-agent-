@@ -304,18 +304,23 @@ async function researchViralPostPack(p: { id: string; name: string; url: string 
       projectId: p.id,
       agent: 'pakar-viral',
       system: SYSTEM_MS,
-      user: `Anda ialah pakar algoritma TikTok Malaysia & psikologi pemasaran viral.
-Kaji skrip video bagi projek "${p.name}" di bawah, kemudian hasilkan PAKEJ POS MEDIA SOSIAL untuk memaksimumkan tontonan (FYP):
+      user: `Anda ialah pakar algoritma TikTok Malaysia & penulis kapsyen ORGANIK yang 100% PATUH Garis Panduan Komuniti TikTok.
+Kaji skrip video bagi projek "${p.name}" di bawah, kemudian hasilkan PAKEJ POS MEDIA SOSIAL yang SELAMAT daripada sekatan TikTok dan tinggi interaksi komen (FYP):
 
 SKRIP VIDEO:
 ${script.slice(0, 800)}
 
+PERATURAN KESELAMATAN TIKTOK (WAJIB PATUH — JIKA LANGGAR VIDEO AKAN DIBUANG TIKTOK!):
+- DILARANG KERAS menulis sebarang pautan URL (seperti https://..., http://..., .online, .com) di dalam kapsyen!
+- DILARANG KERAS menulis ayat berunsur "senang buat duit", "untung lumayan", "cepat klik link di bio", "sebelum menyesal", atau bahasa iklan keras/FOMO melampau!
+- DILARANG KERAS menulis perkataan berkaitan kecederaan fizikal (seperti "mata lebam", "sakit", "darah") atau sindiran kasar/menghina penonton (seperti "terkedek-kedek", "rugi masa", "malas")!
+
 ARAHAN WAJIB:
-1. "psycho_caption": Tulis ayat pos TikTok 2-3 baris dalam 100% BAHASA MALAYSIA TULEN yang PSIKO pembaca (sentap realiti / rasa rugi kalau terlepas / buat orang berhenti scroll & terus klik) dan diakhiri ajakan klik https://fzhab.online di bio.
+1. "psycho_caption": Tulis kapsyen santai 2 baris dalam 100% BAHASA MALAYSIA TULEN gaya kawan bercerita (relatable, positif, mesra) dan diakhiri dengan 1 SOALAN RINGAN untuk pancing penonton komen di bawah (contoh: "Korang pernah kena situasi macam ni tak? Cuba kongsi kat komen!"). JANGAN letak URL atau ajakan klik link.
 2. "viral_score": Beri skor kajian potensi tontonan tinggi daripada 1 hingga 10 (nombor bulat 1-10, contoh 8 atau 9).
-3. "review_note": Ulasan ringkas 1-2 ayat Bahasa Malaysia kenapa gabungan hook video & hashtag ini kuat untuk tarik tontonan tinggi di media sosial.
-4. "hashtags_business": Tepat 5 hashtag bisnes/usahawan/affiliate Malaysia tontonan tinggi (contoh: #bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia).
-5. "hashtags_general": Tepat 5 hashtag CAMPURAN UMUM viral Malaysia supaya BUKAN orang bisnes sahaja yang nampak dan tontonan jauh lebih besar (contoh: #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #inspirasiharian).
+3. "review_note": Ulasan ringkas 1-2 ayat Bahasa Malaysia kenapa gabungan cerita organik, soalan komen & hashtag ini selamat dan kuat untuk FYP TikTok Malaysia.
+4. "hashtags_business": Tepat 5 hashtag bisnes/usahawan Malaysia selamat & tontonan tinggi (contoh: #usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kedairuncit).
+5. "hashtags_general": Tepat 5 hashtag CAMPURAN UMUM viral Malaysia supaya BUKAN orang bisnes sahaja yang nampak (contoh: #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup).
 
 Pulangkan HANYA JSON sah tanpa markdown:
 {"psycho_caption":"...","viral_score":9,"review_note":"...","hashtags_business":["#..."],"hashtags_general":["#..."]}`,
@@ -325,24 +330,29 @@ Pulangkan HANYA JSON sah tanpa markdown:
     const cleaned = raw.replace(/```json|```/gi, '').trim();
     const parsed = JSON.parse(cleaned);
     const score = Math.max(1, Math.min(10, Math.round(Number(parsed?.viral_score) || 8)));
-    const review = String(parsed?.review_note || 'Hook psiko kuat digabung dengan hashtag campuran FYP untuk capaian luas.').trim();
-    const cap = String(parsed?.psycho_caption || '').trim();
+    const review = String(parsed?.review_note || 'Gaya penceritaan santai + soalan pancing komen yang patuh Garis Panduan Komuniti TikTok.').trim();
+    // Penapis keselamatan automatik: buang sebarang URL https:// atau perkataan sensitif penapis TikTok
+    const cap = String(parsed?.psycho_caption || '')
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/\bfzhab\.online\b/gi, '')
+      .replace(/\b(mata lebam|senang buat duit|terkedek-kedek|sebelum menyesal|cepat klik)\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
     const bizTags: string[] = Array.isArray(parsed?.hashtags_business)
       ? parsed.hashtags_business.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
-      : ['#bisnesonline', '#usahawanmalaysia', '#peniagamalaysia', '#tipniaga', '#affiliatemalaysia'];
+      : ['#usahawanmalaysia', '#peniagamalaysia', '#tipniaga', '#bisnesmalaysia', '#kerjakedai'];
     const genTags: string[] = Array.isArray(parsed?.hashtags_general)
       ? parsed.hashtags_general.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
-      : ['#fypmalaysia', '#tiktokmalaysia', '#ceritakita', '#tipshidup', '#malaysiatiktok'];
+      : ['#fypmalaysia', '#tiktokmalaysia', '#ceritakita', '#tipshidup', '#pengalamanhidup'];
 
     if (cap) {
-      const finalCap = cap.includes('fzhab.online') ? cap : `${cap}\n\n👉 https://fzhab.online`;
-      return `${finalCap}\n\n${[...bizTags, ...genTags].join(' ')}\n\n[SKOR_VIRAL:${score}/10]\n[ULASAN:${review}]\n[TAG_BISNES:${bizTags.join(' ')}]\n[TAG_CAMPURAN:${genTags.join(' ')}]`;
+      return `${cap}\n\n${[...bizTags, ...genTags].join(' ')}\n\n[SKOR_VIRAL:${score}/10]\n[ULASAN:${review}]\n[TAG_BISNES:${bizTags.join(' ')}]\n[TAG_CAMPURAN:${genTags.join(' ')}]`;
     }
   } catch (err) {
     console.warn('Kajian kapsyen viral guna sandaran:', err);
   }
 
-  return `Ramai masih buat cara lama sampai penat, sedangkan pesaing dah jauh ke depan guna AI. Tengok sendiri macam mana ${p.name} mudahkan kerja anda hari ini!\n\n👉 https://fzhab.online\n\n#bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #malaysiatiktok\n\n[SKOR_VIRAL:8/10]\n[ULASAN:Gabungan ayat psiko FOMO bersama 5 hashtag bisnes dan 5 hashtag umum FYP Malaysia untuk meluaskan tontonan.]\n[TAG_BISNES:#bisnesonline #usahawanmalaysia #peniagamalaysia #tipniaga #affiliatemalaysia]\n[TAG_CAMPURAN:#fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #malaysiatiktok]`;
+  return `Siapa kat sini pernah rasa letih urus kerja harian seorang diri sampai lewat malam? Kongsi sikit pengalaman korang kat ruangan komen!\n\n#usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kerjakedai #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup\n\n[SKOR_VIRAL:8/10]\n[ULASAN:Kapsyen cerita santai dengan soalan pancing komen — 100% patuh Garis Panduan Komuniti TikTok tanpa URL spam.]\n[TAG_BISNES:#usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kerjakedai]\n[TAG_CAMPURAN:#fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup]`;
 }
 
 // PC Studio Video (WORKER_ROLE=pc-video): render MP4 1080x1920 di PC & muat naik untuk pratonton
