@@ -269,9 +269,11 @@ async function content(t: Task): Promise<Outcome> {
 // PC Studio: Ambil gambar skrin dalam app + analisis visual mendalam + idea cerita + minta kelulusan sebelum jadi video
 async function captureApp(t: Task): Promise<Outcome> {
   const p = await getProject(t.project_id);
-  const captured = await captureAndAnalyzeApp(p);
+  const characterStyle: 'human' | 'cat' = t.payload?.character_style === 'cat' ? 'cat' : 'human';
+  const captured = await captureAndAnalyzeApp(p, characterStyle);
   await audit('worker', 'app_captured_storyboard', p.id, {
     scenes_count: captured.scenes.length,
+    character_style: characterStyle,
     url: p.url,
   });
 

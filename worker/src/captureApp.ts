@@ -81,8 +81,11 @@ async function deepReadAppText(url: string): Promise<{ visibleText: string; play
   return { visibleText, playStoreUrl };
 }
 
-// Analisis mendalam butiran app (simpan teks sahaja, TIADA gambar app) & bina 4 imej cerita pendek 16 saat yang BERBEZA setiap hari
-export async function captureAndAnalyzeApp(project: Project): Promise<AppCaptureResult> {
+// Analisis mendalam butiran app (simpan teks sahaja, TIADA gambar app) & bina 2 babak cerita pendek 16 saat (watak Orang atau Kucing Lucu)
+export async function captureAndAnalyzeApp(
+  project: Project,
+  characterStyle: 'human' | 'cat' = 'human'
+): Promise<AppCaptureResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new NonRetryableError('Env GEMINI_API_KEY belum ditetapkan di PC worker/.env');
@@ -143,11 +146,17 @@ export async function captureAndAnalyzeApp(project: Project): Promise<AppCapture
   ];
   const chosenPsycho = PSYCHO_ANGLES[pastThemes.length % PSYCHO_ANGLES.length];
 
+  const isCatMode = characterStyle === 'cat';
+  const visualRule = isCatMode
+    ? '6. WATAK VISUAL WAJIB KUCING LUCU REALISTIK (GAYA VIRAL TIKTOK): visual_prompt mesti dalam bahasa Inggeris, gaya rakaman telefon pintar realistik 9:16 (BUKAN kartun, BUKAN 3D!) yang menampilkan **kucing rumah Malaysia yang comel & kelakar bertingkah laku seperti manusia** — contohnya kucing Oyen (orange tabby cat) yang dramatik/terbaring pening atas bantal corak bunga & tikar mengkuang, dan kucing putih duduk tegak memegang telefon pintar atau duduk di kaunter kedai/ruang tamu rumah Malaysia yang santai dengan ekspresi muka sangat kelakar & realistik (NO text, NO app UI, NO screenshots, NO watermark). SKRIP narration_ms KEKAL IKUT CERITA ASAL seperti biasa!'
+    : '6. visual_prompt mesti dalam bahasa Inggeris, gaya filem pendek / POV realistik 9:16 berlatarbelakangkan Malaysia (warung, kedai runcit, rumah, pejabat santai) dengan ekspresi muka semula jadi (NO text, NO app UI, NO screenshots).';
+
   const prompt = `Anda ialah pengarah video pendek ORGANIK FYP TikTok Malaysia (16 saat, TEPAT 2 BABAK SAHAJA) — BUKAN iklan keras (*hard-sell*)!
 Algoritma TikTok akan sekat video bawah 30 tontonan jika video kedengaran seperti iklan dari saat pertama. Oleh itu, gaya video MESTI nampak 100% seperti **cerita organik / hiburan / perkongsian kawan** — dan **promosi halus hanya masuk di pertengahan atau hujung Babak 2 sahaja**!
 
 APLIKASI YANG HENDAK DISELITKAN SECARA HALUS: "${project.name}" (${project.url})
 GAYA FYP HARI INI: **${chosenPsycho.name}**
+WATAK VISUAL DIPILIH: **${isCatMode ? 'KUCING LUCU REALISTIK (Gaya Viral Oyen & Kucing Putih)' : 'MANUSIA / PENIAGA MALAYSIA'}**
 ARAHAN GAYA: ${chosenPsycho.rule}
 
 TEKS LAMAN WEB APLIKASI:
@@ -157,12 +166,12 @@ INFO PAUTAN:
 ${playStoreNote}${avoidThemesText}
 
 PERATURAN WAJIB ANTI-SEKAT TIKTOK:
-1. TEPAT 2 BABAK SAHAJA. JANGAN tunjuk paparan skrin/interface aplikasi. Kedua-dua babak ialah **babak cerita realistik manusia/situasi sebenar di Malaysia**.
+1. TEPAT 2 BABAK SAHAJA. JANGAN tunjuk paparan skrin/interface aplikasi. Kedua-dua babak ialah **babak cerita realistik di Malaysia**.
 2. 100% BAHASA MALAYSIA TULEN gaya santai perbualan harian TikTok Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue, dan DILARANG bahasa iklan kaku seperti "Dapatkan sekarang!", "Promosi hebat!").
 3. Setiap babak (narration_ms) MESTI sekitar 15 hingga 22 patah perkataan (~7–8 saat bila disebut).
 4. **Babak 1 (~8s — 100% CERITA / HOOK ORGANIK, 0% JUAL!)**: DILARANG sebut nama produk, DILARANG sebut fzhab.online, DILARANG ajak beli! Fokus 100% buat penonton berhenti scroll sebab cerita/fakta/situasi itu menarik, lucu, atau dekat dengan hidup mereka.
 5. **Babak 2 (~8s — SELIT HALUS DI TENGAH/HUJUNG + PANCING KOMEN)**: Barulah selitkan secara santai macam kongsi rahsia kawan (*"Rupa-rupanya guna ${project.name} kat fzhab.online je..."*) dan akhiri dengan **soalan ringan untuk pancing komen** (*"Korang pernah kena tak?"* / *"Setuju ke tak?"*) supaya tontonan meletup naik FYP!
-6. visual_prompt mesti dalam bahasa Inggeris, gaya filem pendek / POV realistik 9:16 berlatarbelakangkan Malaysia (warung, kedai runcit, rumah, pejabat santai) dengan ekspresi muka semula jadi (NO text, NO app UI, NO screenshots).
+${visualRule}
 
 Pulangkan HANYA JSON sah tanpa markdown:
 {
@@ -219,9 +228,12 @@ Pulangkan HANYA JSON sah tanpa markdown:
   }));
 
   async function generateAndUploadStoryImage(visualPrompt: string, idx: number): Promise<string> {
+    const stylePrefix = isCatMode
+      ? `Vertical 9:16 candid real-life smartphone photo of funny cute realistic Malaysian house cats acting like humans (plump orange tabby cat "Oyen" and/or white domestic shorthair cat with hilarious expressive faces in a cozy Malaysian home/shop with woven mat and floral pillow): ${visualPrompt}. 100% photorealistic real cat fur, NOT cartoon, NOT 3D render, natural indoor lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`
+      : `Vertical 9:16 photorealistic Malaysian short-film scene: ${visualPrompt}. Authentic Malaysian people and setting, cinematic warm lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`;
     const imgRes = await ai.models.generateContent({
       model: imageModel,
-      contents: `Vertical 9:16 photorealistic Malaysian short-film scene: ${visualPrompt}. Authentic Malaysian people and setting, cinematic warm lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`,
+      contents: stylePrefix,
       config: { responseModalities: ['IMAGE'] },
     });
     const part = imgRes.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData?.data);

@@ -641,6 +641,7 @@ export async function triggerProjectTask(formData: FormData) {
 
 export async function triggerCaptureApp(formData: FormData) {
   const projectId = String(formData.get('project_id') || '').trim();
+  const characterStyle = String(formData.get('character_style') || 'human') === 'cat' ? 'cat' : 'human';
   if (!projectId) return;
 
   // Elak klik berganda bertindih jika projek ini sudah ada capture_app yang sedang berjalan / menunggu
@@ -661,7 +662,7 @@ export async function triggerCaptureApp(formData: FormData) {
     kind: 'capture_app',
     worker_role: 'pc-video',
     priority: 15,
-    payload: { manual_trigger: true },
+    payload: { manual_trigger: true, character_style: characterStyle },
   });
   await audit('owner', 'manual_trigger_capture_app', projectId, {});
   revalidatePath('/');

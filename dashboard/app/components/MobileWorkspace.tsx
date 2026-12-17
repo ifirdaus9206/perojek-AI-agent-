@@ -139,6 +139,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(props.projects[0]?.id ?? '');
   const [tab, setTab] = useState<'home' | 'media' | 'tasks' | 'projects'>('home');
   const [videoFilter, setVideoFilter] = useState<'all' | 'unposted' | 'posted'>('all');
+  const [characterStyle, setCharacterStyle] = useState<'human' | 'cat'>('cat');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [postModalVideo, setPostModalVideo] = useState<{ id: string; label: string; caption: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -172,15 +173,17 @@ export function MobileWorkspace(props: WorkspaceProps) {
 
   function handleQuickGenerateStory() {
     if (!activeProjectId) return;
+    const styleLabel = characterStyle === 'cat' ? '🐱 Kucing Lucu' : '👤 Orang';
     if (
       !window.confirm(
-        `Jana 2 babak imej & skrip psiko 16 saat baharu untuk "${activeProject?.name ?? 'projek ini'}"?`
+        `Jana 2 babak imej (${styleLabel}) & skrip 16 saat baharu untuk "${activeProject?.name ?? 'projek ini'}"?`
       )
     ) {
       return;
     }
     const fd = new FormData();
     fd.set('project_id', activeProjectId);
+    fd.set('character_style', characterStyle);
     startTransition(() => {
       void triggerCaptureApp(fd);
     });
@@ -278,18 +281,68 @@ export function MobileWorkspace(props: WorkspaceProps) {
 
           {/* Ejen Sedang Bekerja (Live) untuk Projek Dipilih */}
           <section style={{ marginTop: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
               <h2 style={{ margin: 0, fontSize: 16 }}>Sedang Berjalan ({projLiveTasks.length})</h2>
               {activeProject && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ fontSize: 12, padding: '6px 10px' }}
-                  disabled={pending}
-                  onClick={handleQuickGenerateStory}
-                >
-                  {pending ? 'Menjana...' : '+ Jana Cerita 16s Baru'}
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <div
+                    role="group"
+                    aria-label="Pilih Watak Imej"
+                    style={{
+                      display: 'inline-flex',
+                      background: '#e2e8f0',
+                      borderRadius: 999,
+                      padding: 2,
+                      gap: 2,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setCharacterStyle('human')}
+                      style={{
+                        border: 'none',
+                        borderRadius: 999,
+                        padding: '5px 10px',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        background: characterStyle === 'human' ? '#0f172a' : 'transparent',
+                        color: characterStyle === 'human' ? '#fff' : '#334155',
+                      }}
+                    >
+                      👤 Orang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCharacterStyle('cat')}
+                      style={{
+                        border: 'none',
+                        borderRadius: 999,
+                        padding: '5px 10px',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        background: characterStyle === 'cat' ? '#f59e0b' : 'transparent',
+                        color: characterStyle === 'cat' ? '#0f172a' : '#334155',
+                      }}
+                    >
+                      🐱 Kucing Lucu
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ fontSize: 12, padding: '6px 10px' }}
+                    disabled={pending}
+                    onClick={handleQuickGenerateStory}
+                  >
+                    {pending
+                      ? 'Menjana...'
+                      : characterStyle === 'cat'
+                        ? '+ Jana Cerita Kucing'
+                        : '+ Jana Cerita Orang'}
+                  </button>
+                </div>
               )}
             </div>
             <div className="card" style={{ borderColor: projLiveTasks.length ? '#38bdf8' : '#e2e8f0' }}>

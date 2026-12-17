@@ -31,6 +31,7 @@ export function StoryboardStudio({
 }) {
   const [open, setOpen] = useState(Boolean(initialData?.scenes?.length));
   const [scenes, setScenes] = useState<StoryboardScene[]>(initialData?.scenes ?? []);
+  const [characterStyle, setCharacterStyle] = useState<'human' | 'cat'>('cat');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -52,13 +53,15 @@ export function StoryboardStudio({
   }
 
   function handleCapture() {
-    setStatusMsg('Menghantar arahan ke Studio Video PC untuk ambil gambar & analisis mendalam...');
+    const label = characterStyle === 'cat' ? '🐱 Kucing Lucu' : '👤 Orang';
+    setStatusMsg(`Menghantar arahan (${label}) ke Studio Video PC untuk jana imej & cerita...`);
     const fd = new FormData();
     fd.set('project_id', projectId);
+    fd.set('character_style', characterStyle);
     startTransition(async () => {
       await triggerCaptureApp(fd);
       setStatusMsg(
-        'Tugas "Ambil Gambar & Analisis App" sedang berjalan di PC anda (~20 saat). Skrin akan segar automatik apabila gambar siap!'
+        `Tugas "Jana Cerita ${label}" sedang berjalan di PC anda (~20 saat). Skrin akan segar automatik apabila gambar siap!`
       );
     });
   }
@@ -79,20 +82,56 @@ export function StoryboardStudio({
 
   return (
     <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-      <div className="actions-row" style={{ justifyContent: 'space-between' }}>
+      <div className="actions-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" className="btn" onClick={() => setOpen((v) => !v)}>
           {open
             ? 'Tutup Studio Gambar & Papan Cerita'
             : `Studio Gambar & Susun Video (${scenes.length} gambar)`}
         </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={pending}
-          onClick={handleCapture}
-        >
-          {pending ? 'Memproses...' : 'Jana 2 Babak Cerita 16s (PC)'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', background: '#e2e8f0', borderRadius: 999, padding: 2, gap: 2 }}>
+            <button
+              type="button"
+              onClick={() => setCharacterStyle('human')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '4px 10px',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: characterStyle === 'human' ? '#0f172a' : 'transparent',
+                color: characterStyle === 'human' ? '#fff' : '#334155',
+              }}
+            >
+              👤 Orang
+            </button>
+            <button
+              type="button"
+              onClick={() => setCharacterStyle('cat')}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '4px 10px',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: characterStyle === 'cat' ? '#f59e0b' : 'transparent',
+                color: characterStyle === 'cat' ? '#0f172a' : '#334155',
+              }}
+            >
+              🐱 Kucing Lucu
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={pending}
+            onClick={handleCapture}
+          >
+            {pending ? 'Memproses...' : characterStyle === 'cat' ? 'Jana Cerita Kucing (PC)' : 'Jana Cerita Orang (PC)'}
+          </button>
+        </div>
       </div>
 
       {statusMsg && (
