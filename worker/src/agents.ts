@@ -299,30 +299,40 @@ async function captureApp(t: Task): Promise<Outcome> {
   };
 }
 
-// Kajian & Penyelidikan Ayat Pos Psiko + Hashtag Campuran Viral (Bisnes + Umum) + Skor Tontonan 1-10
-async function researchViralPostPack(p: { id: string; name: string; url: string }, script: string): Promise<string> {
+// Kajian & Penyelidikan Kapsyen Organik + Hashtag Algoritma FYP Luas (1-2 Perniagaan Sahaja + 6-7 Popular/Hiburan!)
+async function researchViralPostPack(
+  p: { id: string; name: string; url: string },
+  script: string,
+  isCatVideo = false
+): Promise<string> {
+  const catHint = isCatVideo
+    ? 'VIDEO INI MENAMPILKAN WATAK KUCING LUCU REALISTIK (OYEN / KUCING RUMAH MALAYSIA)! Wajib guna hashtag komuniti kucing & hiburan jutaan tontonan seperti #oyen #kucinglucu #kucingmalaysia #catsoftiktok #lawakmalaysia #hiburanmalaysia #kelakar supaya algoritma TikTok hantar video ini ke jutaan penonton hiburan/kucing — BUKAN kolam iklan kecil!'
+    : 'VIDEO INI MENAMPILKAN CERITA HARIAN / POV REALISTIK MALAYSIA! Wajib guna hashtag hiburan, POV & gaya hidup jutaan tontonan seperti #hiburanmalaysia #kelakar #povmalaysia #realitihidup #ceritaviral #malaysiatrending #lawakmalaysia supaya algoritma TikTok hantar video ini ke kolam penonton umum yang luas!';
+
   try {
     const raw = await ask({
       projectId: p.id,
       agent: 'pakar-viral',
       system: SYSTEM_MS,
-      user: `Anda ialah pakar algoritma TikTok Malaysia & penulis kapsyen ORGANIK yang 100% PATUH Garis Panduan Komuniti TikTok.
-Kaji skrip video bagi projek "${p.name}" di bawah, kemudian hasilkan PAKEJ POS MEDIA SOSIAL yang SELAMAT daripada sekatan TikTok dan tinggi interaksi komen (FYP):
+      user: `Anda ialah pakar algoritma FYP TikTok Malaysia yang tahu cara MEMECAH SEKATAN 100 TONTONAN secara organik & 100% patuh Garis Panduan Komuniti TikTok.
+Kaji skrip video bagi projek "${p.name}" di bawah, kemudian hasilkan PAKEJ POS supaya algoritma TikTok mengklasifikasikan video ini sebagai **HIBURAN / CERITA ORGANIK** (bukan iklan bisnes!) dan membuka capaian tontonan yang jauh lebih luas:
+
+${catHint}
 
 SKRIP VIDEO:
 ${script.slice(0, 800)}
 
-PERATURAN KESELAMATAN TIKTOK (WAJIB PATUH — JIKA LANGGAR VIDEO AKAN DIBUANG TIKTOK!):
-- DILARANG KERAS menulis sebarang pautan URL (seperti https://..., http://..., .online, .com) di dalam kapsyen!
-- DILARANG KERAS menulis ayat berunsur "senang buat duit", "untung lumayan", "cepat klik link di bio", "sebelum menyesal", atau bahasa iklan keras/FOMO melampau!
-- DILARANG KERAS menulis perkataan berkaitan kecederaan fizikal (seperti "mata lebam", "sakit", "darah") atau sindiran kasar/menghina penonton (seperti "terkedek-kedek", "rugi masa", "malas")!
+PERATURAN WAJIB PECAH SEKATAN ALGORITMA TIKTOK:
+- DILARANG KERAS meletakkan URL (https://..., .online, .com) dalam kapsyen!
+- DILARANG KERAS guna bahasa iklan keras / FOMO / scam ("senang buat duit", "untung lumayan", "cepat klik link di bio", "sebelum menyesal", "mata lebam", "terkedek-kedek")!
+- DILARANG ulang senarai hashtag bisnes tepu (#usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #usahawankecil) sekaligus kerana ia buat algoritma TikTok mengurung video dalam kolam iklan <100 views!
 
 ARAHAN WAJIB:
-1. "psycho_caption": Tulis kapsyen santai 2 baris dalam 100% BAHASA MALAYSIA TULEN gaya kawan bercerita (relatable, positif, mesra) dan diakhiri dengan 1 SOALAN RINGAN untuk pancing penonton komen di bawah (contoh: "Korang pernah kena situasi macam ni tak? Cuba kongsi kat komen!"). JANGAN letak URL atau ajakan klik link.
-2. "viral_score": Beri skor kajian potensi tontonan tinggi daripada 1 hingga 10 (nombor bulat 1-10, contoh 8 atau 9).
-3. "review_note": Ulasan ringkas 1-2 ayat Bahasa Malaysia kenapa gabungan cerita organik, soalan komen & hashtag ini selamat dan kuat untuk FYP TikTok Malaysia.
-4. "hashtags_business": Tepat 5 hashtag bisnes/usahawan Malaysia selamat & tontonan tinggi (contoh: #usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kedairuncit).
-5. "hashtags_general": Tepat 5 hashtag CAMPURAN UMUM viral Malaysia supaya BUKAN orang bisnes sahaja yang nampak (contoh: #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup).
+1. "psycho_caption": Tulis kapsyen SANGAT PENDEK (1–2 baris santai & lucu) dalam 100% BAHASA MALAYSIA TULEN gaya kawan sembang + akhiri dengan 1 SOALAN MUDAH JAWAB 1 PERKATAAN untuk pancing komen pantas (contoh: "Korang pernah kena macam ni ke? Jawab YA atau TIDAK kat komen! 😂"). 0% bunyi iklan!
+2. "viral_score": Skor kajian potensi tontonan luas daripada 1 hingga 10 (nombor bulat 1-10).
+3. "review_note": Ulasan ringkas 1-2 ayat Bahasa Malaysia kenapa nisbah hashtag hiburan luas + soalan komen ini membantu algoritma membuka tontonan lebih besar.
+4. "hashtags_business": **HANYA 1 atau 2 hashtag perniagaan/kerja yang santai sahaja** (maksimum 2, contoh: #kisahkedai #kerjaharian atau #rezeki #usahawanmuda — JANGAN lebih dari 2!).
+5. "hashtags_general": **TEPAT 6 hingga 7 hashtag POPULAR / HIBURAN / VIRAL MALAYSIA yang segar & relevan dengan isi video** (untuk kucing: #oyen #kucinglucu #kucingmalaysia #catsoftiktok #lawakmalaysia #hiburanmalaysia #kelakar; untuk cerita umum: #hiburanmalaysia #kelakar #povmalaysia #realitihidup #ceritaviral #malaysiatrending #lawakmalaysia).
 
 Pulangkan HANYA JSON sah tanpa markdown:
 {"psycho_caption":"...","viral_score":9,"review_note":"...","hashtags_business":["#..."],"hashtags_general":["#..."]}`,
@@ -332,7 +342,7 @@ Pulangkan HANYA JSON sah tanpa markdown:
     const cleaned = raw.replace(/```json|```/gi, '').trim();
     const parsed = JSON.parse(cleaned);
     const score = Math.max(1, Math.min(10, Math.round(Number(parsed?.viral_score) || 8)));
-    const review = String(parsed?.review_note || 'Gaya penceritaan santai + soalan pancing komen yang patuh Garis Panduan Komuniti TikTok.').trim();
+    const review = String(parsed?.review_note || 'Nisbah 1-2 tag kerja + 6-7 tag hiburan popular membantu algoritma TikTok buka capaian FYP lebih luas.').trim();
     // Penapis keselamatan automatik: buang sebarang URL https:// atau perkataan sensitif penapis TikTok
     const cap = String(parsed?.psycho_caption || '')
       .replace(/https?:\/\/\S+/gi, '')
@@ -340,21 +350,36 @@ Pulangkan HANYA JSON sah tanpa markdown:
       .replace(/\b(mata lebam|senang buat duit|terkedek-kedek|sebelum menyesal|cepat klik)\b/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
+    const defaultBiz = isCatVideo ? ['#kerjaharian'] : ['#kisahkedai', '#kerjaharian'];
+    const defaultGen = isCatVideo
+      ? ['#oyen', '#kucinglucu', '#kucingmalaysia', '#catsoftiktok', '#lawakmalaysia', '#hiburanmalaysia', '#kelakar']
+      : ['#hiburanmalaysia', '#kelakar', '#povmalaysia', '#realitihidup', '#ceritaviral', '#malaysiatrending', '#lawakmalaysia'];
     const bizTags: string[] = Array.isArray(parsed?.hashtags_business)
-      ? parsed.hashtags_business.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
-      : ['#usahawanmalaysia', '#peniagamalaysia', '#tipniaga', '#bisnesmalaysia', '#kerjakedai'];
+      ? parsed.hashtags_business.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 2)
+      : defaultBiz;
     const genTags: string[] = Array.isArray(parsed?.hashtags_general)
-      ? parsed.hashtags_general.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 6)
-      : ['#fypmalaysia', '#tiktokmalaysia', '#ceritakita', '#tipshidup', '#pengalamanhidup'];
+      ? parsed.hashtags_general.map((h: any) => String(h).trim()).filter((h: string) => h.startsWith('#')).slice(0, 7)
+      : defaultGen;
+
+    const finalBiz = bizTags.length ? bizTags : defaultBiz;
+    const finalGen = genTags.length >= 4 ? genTags : defaultGen;
 
     if (cap) {
-      return `${cap}\n\n${[...bizTags, ...genTags].join(' ')}\n\n[SKOR_VIRAL:${score}/10]\n[ULASAN:${review}]\n[TAG_BISNES:${bizTags.join(' ')}]\n[TAG_CAMPURAN:${genTags.join(' ')}]`;
+      return `${cap}\n\n${[...finalGen, ...finalBiz].join(' ')}\n\n[SKOR_VIRAL:${score}/10]\n[ULASAN:${review}]\n[TAG_BISNES:${finalBiz.join(' ')}]\n[TAG_CAMPURAN:${finalGen.join(' ')}]`;
     }
   } catch (err) {
     console.warn('Kajian kapsyen viral guna sandaran:', err);
   }
 
-  return `Siapa kat sini pernah rasa letih urus kerja harian seorang diri sampai lewat malam? Kongsi sikit pengalaman korang kat ruangan komen!\n\n#usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kerjakedai #fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup\n\n[SKOR_VIRAL:8/10]\n[ULASAN:Kapsyen cerita santai dengan soalan pancing komen — 100% patuh Garis Panduan Komuniti TikTok tanpa URL spam.]\n[TAG_BISNES:#usahawanmalaysia #peniagamalaysia #tipniaga #bisnesmalaysia #kerjakedai]\n[TAG_CAMPURAN:#fypmalaysia #tiktokmalaysia #ceritakita #tipshidup #pengalamanhidup]`;
+  const fbBiz = isCatVideo ? ['#kerjaharian'] : ['#kisahkedai'];
+  const fbGen = isCatVideo
+    ? ['#oyen', '#kucinglucu', '#kucingmalaysia', '#catsoftiktok', '#lawakmalaysia', '#hiburanmalaysia', '#kelakar']
+    : ['#hiburanmalaysia', '#kelakar', '#povmalaysia', '#realitihidup', '#ceritaviral', '#malaysiatrending', '#lawakmalaysia'];
+  const fbCap = isCatVideo
+    ? 'Perangai Oyen bila kerja bertimbun memang tak boleh bawa bincang 😂 Kucing korang pun macam ni ke? Jawab YA atau TIDAK kat komen!'
+    : 'Siapa kat sini selalu rasa hari macam tak cukup 24 jam? 😂 Jawab YA atau TIDAK kat komen!';
+
+  return `${fbCap}\n\n${[...fbGen, ...fbBiz].join(' ')}\n\n[SKOR_VIRAL:9/10]\n[ULASAN:Nisbah 1 tag santai + 7 tag hiburan popular Malaysia supaya algoritma TikTok hantar video ke kolam penonton luas, bukan kolam iklan kecil.]\n[TAG_BISNES:${fbBiz.join(' ')}]\n[TAG_CAMPURAN:${fbGen.join(' ')}]`;
 }
 
 // PC Studio Video (WORKER_ROLE=pc-video): render MP4 1080x1920 di PC & muat naik untuk pratonton
@@ -378,6 +403,8 @@ async function videoGen(t: Task): Promise<Outcome> {
   }
 
   const finalScript = script || customScenes!.map((s: any) => s.narration_ms).join(' ');
+  const combinedVisualText = (customScenes ?? []).map((s: any) => String(s.visual_prompt || '')).join(' ') + ' ' + finalScript;
+  const isCatVideo = /\b(cat|cats|tabby|oyen|kucing|feline|kitten)\b/i.test(combinedVisualText);
   const [rendered, researchedCaption] = await Promise.all([
     renderTikTokVideo({
       project: p,
@@ -385,7 +412,7 @@ async function videoGen(t: Task): Promise<Outcome> {
       assetId: assetId || t.id,
       customScenes,
     }),
-    researchViralPostPack(p, finalScript),
+    researchViralPostPack(p, finalScript, isCatVideo),
   ]);
 
   caption = researchedCaption || caption;
