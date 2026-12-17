@@ -73,7 +73,21 @@ async function generateAiVideoClip(
     const spokenLine = narrationMs.replace(/["*#`]/g, '').replace(/\s+/g, ' ').trim();
     const clampedSec = Math.max(5, Math.min(9, Math.ceil(durationSec)));
     const inputParts: any[] = [];
-    let promptText = `Single unbroken handheld smartphone video shot, no scene cuts. ${visualPrompt || 'Realistic vertical 9:16 Malaysian scene'}. The main character in the scene looks directly at the camera and speaks aloud expressively with realistic synchronized mouth movement, lip-sync, natural head gestures, and lively facial expressions, saying clearly in natural Bahasa Malaysia: "${spokenLine}". The voice comes directly from the character on screen talking to the viewer. Strictly NO background narrator, NO on-screen text, NO subtitles, NO watermark.`;
+
+    // Kesan emosi & gaya zoom kamera dinamik daripada visualPrompt (terkejut -> crash-zoom, marah -> shaky close-up, sedih -> slow push-in, ceria -> lively pull-back)
+    const vpLower = (visualPrompt || '').toLowerCase();
+    let cameraMotion = 'Dynamic expressive handheld smartphone camera movement with subtle dramatic zoom matching the speaker emotion.';
+    if (/(shock|startl|surpris|terkejut|crash-zoom|wide-eyed|agape)/i.test(vpLower)) {
+      cameraMotion = 'SUDDEN DRAMATIC FAST CRASH-ZOOM IN straight onto the character shocked wide-eyed face at the start of the clip, then slight startled handheld shake!';
+    } else if (/(angry|furious|grumpy|scold|marah|shaky)/i.test(vpLower)) {
+      cameraMotion = 'Intense handheld shaky close-up zoom pushing slightly closer as the angry character fiercely scolds the camera!';
+    } else if (/(sad|teary|heartbroken|cry|sedih|push-in)/i.test(vpLower)) {
+      cameraMotion = 'Slow emotional cinematic zoom push-in focusing closely on the sad teary eyes as the character speaks softly.';
+    } else if (/(happy|cheerful|smiling|excited|relieved|ceria|pull-back)/i.test(vpLower)) {
+      cameraMotion = 'Lively energetic handheld camera slight zoom-out and upbeat pan matching the joyful cheerful mood!';
+    }
+
+    let promptText = `Single unbroken handheld smartphone video shot, no scene cuts. ${cameraMotion} ${visualPrompt || 'Realistic vertical 9:16 Malaysian scene'}. The main character in the scene looks directly at the camera and speaks aloud expressively with realistic synchronized mouth movement, lip-sync, natural head gestures, and lively facial expressions, saying clearly in natural Bahasa Malaysia: "${spokenLine}". The voice comes directly from the character on screen talking to the viewer. Strictly NO background narrator, NO on-screen text, NO subtitles, NO watermark.`;
 
     if (firstFrameImgPath) {
       try {

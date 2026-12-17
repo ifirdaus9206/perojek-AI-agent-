@@ -147,16 +147,75 @@ export async function captureAndAnalyzeApp(
   const chosenPsycho = PSYCHO_ANGLES[pastThemes.length % PSYCHO_ANGLES.length];
 
   const isCatMode = characterStyle === 'cat';
+
+  // Giliran automatik Warna/Baka Kucing, Lokasi Luar/Dalam & Emosi + Gaya Zoom Kamera supaya SETIAP video segar & berbeza!
+  const CAT_COLORS = [
+    'fluffy black tuxedo cat with bright sharp yellow eyes',
+    'chubby grey British Shorthair cat with round expressive amber eyes',
+    'cute tricolor calico cat (white, orange, and black patches)',
+    'sleek Siamese cat with striking bright blue eyes and dark ears',
+    'plump orange tabby cat (Oyen) with dramatic facial expressions',
+    'fluffy pure white cat with big expressive eyes',
+    'playful black-and-white cow-patterned domestic cat',
+  ];
+  const LOCATIONS = [
+    { label: 'Tepi Sawah Padi Hijau Malaysia', en: 'lush green Malaysian paddy field (sawah padi) at golden hour sunset with gentle breeze' },
+    { label: 'Dalam Hutan Tropika / Tepi Sungai', en: 'lush Malaysian tropical rainforest by a clear jungle stream with natural sunlight through trees' },
+    { label: 'Tengah Bandar Kuala Lumpur', en: 'bustling Kuala Lumpur city sidewalk with Malaysian street lights and urban skyline in background' },
+    { label: 'Warung Kopi / Kedai Mamak Malaysia', en: 'lively Malaysian warung kopi / mamak stall table with teh tarik vibe' },
+    { label: 'Pasar Malam / Pasar Pagi Malaysia', en: 'colorful Malaysian pasar malam / morning market walkway with warm glowing stalls' },
+    { label: 'Tepi Pantai / Jeti Kayu Kampung', en: 'scenic Malaysian coastal wooden jetty by the beach with ocean breeze' },
+    { label: 'Kaunter Kedai Runcit / Stor', en: 'cozy Malaysian sundry shop (kedai runcit) counter with stacked shelves' },
+  ];
+  const EMOTION_ARCS = [
+    {
+      label: 'Babak 1: Terkejut Melopong (Crash-Zoom) → Babak 2: Ceria Lega',
+      b1Emotion: 'SHOCKED & WIDE-EYED (mouth agape, startled ears)',
+      b1Camera: 'SUDDEN DRAMATIC FAST CRASH-ZOOM IN straight onto the shocked face (gaya terkejut!)',
+      b2Emotion: 'CHEERFUL, HAPPY & PROUD (bright smiling eyes, relaxed joyful posture)',
+      b2Camera: 'lively upbeat handheld camera pull-back with joyful energy',
+    },
+    {
+      label: 'Babak 1: Marah Geram (Shaky Close-Up) → Babak 2: Ceria Gembira',
+      b1Emotion: 'ANGRY & FURIOUS (furrowed brows, fierce scolding grumpy glare)',
+      b1Camera: 'intense shaky handheld dramatic close-up zoom pushing into the angry face',
+      b2Emotion: 'RELIEVED, CHEERFUL & SMILING (happy bright eyes, triumphant mood)',
+      b2Camera: 'smooth energetic handheld pan revealing the happy relieved character',
+    },
+    {
+      label: 'Babak 1: Sedih Murung (Slow Push-In) → Babak 2: Ceria Bersemangat',
+      b1Emotion: 'SAD & HEARTBROKEN (big teary puppy eyes, drooping ears, dramatic sigh)',
+      b1Camera: 'slow emotional cinematic zoom push-in toward the sad teary eyes',
+      b2Emotion: 'EXCITED, CHEERFUL & ENERGETIC (ears perked up, beaming happy expression)',
+      b2Camera: 'dynamic lively handheld zoom-out with bright uplifting lighting',
+    },
+  ];
+
+  const seedIdx = pastThemes.length;
+  const chosenCat = CAT_COLORS[seedIdx % CAT_COLORS.length];
+  const chosenLoc = LOCATIONS[(seedIdx * 2 + 1) % LOCATIONS.length];
+  const chosenArc = EMOTION_ARCS[seedIdx % EMOTION_ARCS.length];
+
   const visualRule = isCatMode
-    ? '6. WATAK VISUAL WAJIB KUCING LUCU REALISTIK (GAYA VIRAL TIKTOK): visual_prompt mesti dalam bahasa Inggeris, gaya rakaman telefon pintar realistik 9:16 (BUKAN kartun, BUKAN 3D!) yang menampilkan **kucing rumah Malaysia yang comel & kelakar bertingkah laku seperti manusia** — contohnya kucing Oyen (orange tabby cat) yang dramatik/terbaring pening atas bantal corak bunga & tikar mengkuang, dan kucing putih duduk tegak memegang telefon pintar atau duduk di kaunter kedai/ruang tamu rumah Malaysia yang santai dengan ekspresi muka sangat kelakar & realistik (NO text, NO app UI, NO screenshots, NO watermark). SKRIP narration_ms KEKAL IKUT CERITA ASAL seperti biasa!'
-    : '6. visual_prompt mesti dalam bahasa Inggeris, gaya filem pendek / POV realistik 9:16 berlatarbelakangkan Malaysia (warung, kedai runcit, rumah, pejabat santai) dengan ekspresi muka semula jadi (NO text, NO app UI, NO screenshots).';
+    ? `6. WATAK VISUAL WAJIB KUCING REALISTIK PELBAGAI WARNA, LOKASI & EMOSI + ZOOM KAMERA:
+   - Warna/Baka Kucing Hari Ini (WAJIB GUNA INI, JANGAN ULANG WARNA LAMA): **${chosenCat}**
+   - Lokasi Hari Ini (WAJIB GUNA LOKASI INI): **${chosenLoc.label} (${chosenLoc.en})**
+   - Emosi & Gaya Kamera Babak 1: **${chosenArc.b1Emotion}** dengan **${chosenArc.b1Camera}**
+   - Emosi & Gaya Kamera Babak 2: **${chosenArc.b2Emotion}** dengan **${chosenArc.b2Camera}**
+   - visual_prompt mesti dalam bahasa Inggeris, gaya rakaman telefon pintar realistik 9:16 (100% real cat fur, BUKAN kartun, BUKAN 3D!), sertakan warna kucing, lokasi, emosi muka yang sangat jelas, dan arahan zoom kamera di atas (NO text, NO app UI, NO screenshots, NO watermark).`
+    : `6. LOKASI & EMOSI + ZOOM KAMERA:
+   - Lokasi Hari Ini: **${chosenLoc.label} (${chosenLoc.en})**
+   - Emosi & Gaya Kamera Babak 1: **${chosenArc.b1Emotion}** dengan **${chosenArc.b1Camera}**
+   - Emosi & Gaya Kamera Babak 2: **${chosenArc.b2Emotion}** dengan **${chosenArc.b2Camera}**
+   - visual_prompt mesti dalam bahasa Inggeris, gaya POV realistik 9:16 berlatarbelakangkan Malaysia dengan ekspresi muka sangat kuat dan arahan zoom kamera di atas (NO text, NO app UI, NO screenshots).`;
 
   const prompt = `Anda ialah pengarah video pendek ORGANIK FYP TikTok Malaysia (16 saat, TEPAT 2 BABAK SAHAJA) — BUKAN iklan keras (*hard-sell*)!
-Algoritma TikTok akan sekat video bawah 30 tontonan jika video kedengaran seperti iklan dari saat pertama. Oleh itu, gaya video MESTI nampak 100% seperti **cerita organik / hiburan / perkongsian kawan** — dan **promosi halus hanya masuk di pertengahan atau hujung Babak 2 sahaja**!
+Algoritma TikTok akan sekat video bawah 100 tontonan jika video kedengaran seperti iklan dari saat pertama. Gaya video MESTI penuh **KEJUTAN, EMOSI KUAT, & RASA INGIN TAHU** supaya penonton wajib tunggu sampai hujung — dan **promosi halus projek hanya masuk di hujung Babak 2 sahaja**!
 
 APLIKASI YANG HENDAK DISELITKAN SECARA HALUS: "${project.name}" (${project.url})
 GAYA FYP HARI INI: **${chosenPsycho.name}**
-WATAK VISUAL DIPILIH: **${isCatMode ? 'KUCING LUCU REALISTIK (Gaya Viral Oyen & Kucing Putih)' : 'MANUSIA / PENIAGA MALAYSIA'}**
+WATAK VISUAL DIPILIH: **${isCatMode ? `KUCING REALISTIK (${chosenCat}) di ${chosenLoc.label}` : `MANUSIA MALAYSIA di ${chosenLoc.label}`}**
+ARKA EMOSI & KAMERA: **${chosenArc.label}**
 ARAHAN GAYA: ${chosenPsycho.rule}
 
 TEKS LAMAN WEB APLIKASI:
@@ -165,12 +224,13 @@ ${visibleText || existing?.raw_profile || '(tiada teks)'}
 INFO PAUTAN:
 ${playStoreNote}${avoidThemesText}
 
-PERATURAN WAJIB ANTI-SEKAT TIKTOK:
-1. TEPAT 2 BABAK SAHAJA. JANGAN tunjuk paparan skrin/interface aplikasi. Kedua-dua babak ialah **babak cerita realistik di Malaysia**.
+PERATURAN WAJIB ANTI-SEKAT TIKTOK & HOOK KEJUTAN:
+1. TEPAT 2 BABAK SAHAJA. JANGAN tunjuk paparan skrin/interface aplikasi. Kedua-dua babak berlatarbelakangkan **${chosenLoc.label}**.
 2. 100% BAHASA MALAYSIA TULEN gaya santai perbualan harian TikTok Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue, dan DILARANG bahasa iklan kaku seperti "Dapatkan sekarang!", "Promosi hebat!").
-3. Setiap babak (narration_ms) MESTI ditulis sebagai **DIALOG PERCAKAPAN LANGSUNG WATAK KEPADA KAMERA** (sekitar 12 hingga 16 patah perkataan, ~5–7 saat bila disebut) — seolah-olah watak dalam imej itu sendiri yang memandang kamera dan bercakap kepada penonton, BUKAN suara pencerita latar belakang!
-4. **Babak 1 (~8s — 100% CERITA / HOOK ORGANIK, 0% JUAL!)**: DILARANG sebut nama produk, DILARANG sebut fzhab.online, DILARANG ajak beli! Fokus 100% buat penonton berhenti scroll sebab cerita/fakta/situasi itu menarik, lucu, atau dekat dengan hidup mereka.
-5. **Babak 2 (~8s — SELIT HALUS DI TENGAH/HUJUNG + PANCING KOMEN)**: Barulah selitkan secara santai macam kongsi rahsia kawan (*"Rupa-rupanya guna ${project.name} kat fzhab.online je..."*) dan akhiri dengan **soalan ringan untuk pancing komen** (*"Korang pernah kena tak?"* / *"Setuju ke tak?"*) supaya tontonan meletup naik FYP!
+3. **DILARANG KERAS** guna ayat pembuka klise seperti *"Kau percaya ke tidak kucing boleh bercakap?"*, *"Hai semua"*, atau *"Hari ini saya nak kongsi..."*! Terus **TERJUN MASUK KE DALAM KEJUTAN / RAHSIA / REAKSI EMOSI MENDADAK** dalam 2 saat pertama (contoh: *"Eh! Patutlah bos aku tiba-tiba tutup kedai awal hari ni, rupanya..."* atau *"Aku baru je nak mengamuk kat sini, sekali tengok..."*) supaya penonton terkejut & tunggu sampai habis!
+4. Setiap babak (narration_ms) MESTI ditulis sebagai **DIALOG PERCAKAPAN LANGSUNG WATAK KEPADA KAMERA** (sekitar 12 hingga 16 patah perkataan, ~5–7 saat bila disebut) yang **100% selari dengan emosi Babak 1 & Babak 2 serta masalah sebenar yang diselesaikan oleh ${project.name}**.
+5. **Babak 1 (~6s — HOOK KEJUTAN + EMOSI KUAT, 0% JUAL!)**: DILARANG sebut nama produk atau fzhab.online di Babak 1! Buat penonton terkejut, gelak, atau tertanya-tanya apa puncanya.
+6. **Babak 2 (~6s — PENDEDAHAN HALUS + CERIA + PANCING KOMEN)**: Barulah dedahkan secara santai macam kongsi rahsia kawan (*"Rupa-rupanya guna ${project.name} kat fzhab.online je..."*) sambil emosi bertukar ceria/lega + akhiri dengan soalan pancing komen 1 perkataan!
 ${visualRule}
 
 Pulangkan HANYA JSON sah tanpa markdown:
@@ -228,9 +288,10 @@ Pulangkan HANYA JSON sah tanpa markdown:
   }));
 
   async function generateAndUploadStoryImage(visualPrompt: string, idx: number): Promise<string> {
+    const emotionCue = idx === 0 ? chosenArc.b1Emotion : chosenArc.b2Emotion;
     const stylePrefix = isCatMode
-      ? `Vertical 9:16 candid real-life smartphone photo of funny cute realistic Malaysian house cats acting like humans (plump orange tabby cat "Oyen" and/or white domestic shorthair cat with hilarious expressive faces in a cozy Malaysian home/shop with woven mat and floral pillow): ${visualPrompt}. 100% photorealistic real cat fur, NOT cartoon, NOT 3D render, natural indoor lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`
-      : `Vertical 9:16 photorealistic Malaysian short-film scene: ${visualPrompt}. Authentic Malaysian people and setting, cinematic warm lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`;
+      ? `Vertical 9:16 candid real-life smartphone photo of a realistic ${chosenCat} at ${chosenLoc.en}, showing ultra-expressive ${emotionCue} facial expression while looking directly at the camera: ${visualPrompt}. 100% photorealistic real cat fur, NOT cartoon, NOT 3D render, natural lighting matching ${chosenLoc.en}, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`
+      : `Vertical 9:16 photorealistic Malaysian short-film scene at ${chosenLoc.en}, showing expressive ${emotionCue} emotion looking toward the camera: ${visualPrompt}. Authentic Malaysian people and setting, natural cinematic lighting, strictly NO text, NO words, NO phone screen UI, NO app screenshot, NO watermark.`;
     const imgRes = await ai.models.generateContent({
       model: imageModel,
       contents: stylePrefix,
