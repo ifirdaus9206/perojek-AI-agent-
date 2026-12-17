@@ -168,7 +168,7 @@ ${playStoreNote}${avoidThemesText}
 PERATURAN WAJIB ANTI-SEKAT TIKTOK:
 1. TEPAT 2 BABAK SAHAJA. JANGAN tunjuk paparan skrin/interface aplikasi. Kedua-dua babak ialah **babak cerita realistik di Malaysia**.
 2. 100% BAHASA MALAYSIA TULEN gaya santai perbualan harian TikTok Malaysia (DILARANG perkataan Indonesia seperti bikin, banget, nggak, kamu, gue, dan DILARANG bahasa iklan kaku seperti "Dapatkan sekarang!", "Promosi hebat!").
-3. Setiap babak (narration_ms) MESTI sekitar 15 hingga 22 patah perkataan (~7–8 saat bila disebut).
+3. Setiap babak (narration_ms) MESTI ditulis sebagai **DIALOG PERCAKAPAN LANGSUNG WATAK KEPADA KAMERA** (sekitar 12 hingga 16 patah perkataan, ~5–7 saat bila disebut) — seolah-olah watak dalam imej itu sendiri yang memandang kamera dan bercakap kepada penonton, BUKAN suara pencerita latar belakang!
 4. **Babak 1 (~8s — 100% CERITA / HOOK ORGANIK, 0% JUAL!)**: DILARANG sebut nama produk, DILARANG sebut fzhab.online, DILARANG ajak beli! Fokus 100% buat penonton berhenti scroll sebab cerita/fakta/situasi itu menarik, lucu, atau dekat dengan hidup mereka.
 5. **Babak 2 (~8s — SELIT HALUS DI TENGAH/HUJUNG + PANCING KOMEN)**: Barulah selitkan secara santai macam kongsi rahsia kawan (*"Rupa-rupanya guna ${project.name} kat fzhab.online je..."*) dan akhiri dengan **soalan ringan untuk pancing komen** (*"Korang pernah kena tak?"* / *"Setuju ke tak?"*) supaya tontonan meletup naik FYP!
 ${visualRule}

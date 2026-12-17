@@ -42,9 +42,24 @@ function getOmniVideoAi(): GoogleGenAI {
   return new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
 }
 
-// Jana klip VIDEO AI BERGERAK sebenar 9:16 menggunakan Gemini Omni 1.2 Flash (Image-to-Video atau Text-to-Video)
+// Semak sama ada fail video mempunyai trek audio tersendiri (suara watak bercakap lip-sync daripada Gemini Omni)
+async function hasAudioStream(filePath: string): Promise<boolean> {
+  try {
+    const { stdout } = await execFileAsync(
+      'ffprobe',
+      ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', filePath],
+      { timeout: 10_000 }
+    );
+    return stdout.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+// Jana klip VIDEO AI WATAK BERCAKAP (lip-sync terus dari imej!) menggunakan Gemini Omni 1.2 Flash
 async function generateAiVideoClip(
   visualPrompt: string,
+  narrationMs: string,
   durationSec: number,
   outMp4Path: string,
   firstFrameImgPath?: string,
@@ -55,9 +70,10 @@ async function generateAiVideoClip(
     if (!apiKey) return false;
     const omniAi = getOmniVideoAi();
 
-    const clampedSec = Math.max(3, Math.min(10, Math.ceil(durationSec)));
+    const spokenLine = narrationMs.replace(/["*#`]/g, '').replace(/\s+/g, ' ').trim();
+    const clampedSec = Math.max(5, Math.min(9, Math.ceil(durationSec)));
     const inputParts: any[] = [];
-    let promptText = `${visualPrompt || 'Cinematic vertical 9:16 Malaysian entrepreneur story scene'}. Smooth natural human motion, realistic cinematic camera movement, Malaysian setting, strictly NO text, NO subtitles, NO watermark.`;
+    let promptText = `Single unbroken handheld smartphone video shot, no scene cuts. ${visualPrompt || 'Realistic vertical 9:16 Malaysian scene'}. The main character in the scene looks directly at the camera and speaks aloud expressively with realistic synchronized mouth movement, lip-sync, natural head gestures, and lively facial expressions, saying clearly in natural Bahasa Malaysia: "${spokenLine}". The voice comes directly from the character on screen talking to the viewer. Strictly NO background narrator, NO on-screen text, NO subtitles, NO watermark.`;
 
     if (firstFrameImgPath) {
       try {
@@ -71,7 +87,7 @@ async function generateAiVideoClip(
             uri: uploaded.uri,
             mime_type: uploaded.mimeType || 'image/jpeg',
           });
-          promptText = `${promptText} Use this image as the starting frame and bring the scene to life with natural realistic motion.`;
+          promptText = `Use this exact image as the starting frame and bring the character in the image to life. ${promptText}`;
         }
       } catch (upErr) {
         console.warn('Muat naik first-frame dilangkau, terus guna text-to-video:', upErr);
@@ -373,25 +389,36 @@ export async function renderTikTokVideo(opts: {
         }
       }
 
-      // 1. Jana suara latar Bahasa Malaysia dahulu untuk tahu tempoh sebenar babak
-      const hasAudio = await generateMalayTts(ai, scene.narration_ms, wavPath);
-      const durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 6.0;
-      const frames = Math.max(60, Math.round(durationSec * 30));
-
-      // 2. Pilih enjin visual ikut mod kos (lalai: 'omni-jimat' — 100% VIDEO AI BERGERAK 360p x 4s/babak, jimat ~75%-85% kos!)
+      // 1. Utamakan VIDEO AI WATAK BERCAKAP SEBENAR (lip-sync terus dari imej — watak sendiri yang bercakap, BUKAN suara latar!)
+      const estWordSec = Math.max(5, Math.min(8, Math.ceil(scene.narration_ms.trim().split(/\s+/).length / 2.5)));
       let hasAiVideo = false;
+      let useNativeTalkingAudio = false;
       if (VIDEO_ENGINE === 'omni-jimat' || VIDEO_ENGINE === 'omni' || VIDEO_ENGINE === 'omni-hd' || (VIDEO_ENGINE === 'hybrid' && i === 0)) {
         const isHd = VIDEO_ENGINE === 'omni-hd' || VIDEO_ENGINE === 'omni';
-        const omniSec = isHd ? durationSec : 4;
         const omniRes: '360p' | '720p' = isHd ? '720p' : '360p';
         hasAiVideo = await generateAiVideoClip(
           scene.visual_prompt || scene.narration_ms,
-          omniSec,
+          scene.narration_ms,
+          estWordSec,
           brollPath,
           downloadedCustomImg ? imgPath : undefined,
           omniRes
         );
+        if (hasAiVideo) {
+          useNativeTalkingAudio = await hasAudioStream(brollPath);
+        }
       }
+
+      // 2. Hanya guna suara latar TTS sebagai sandaran jika klip Omni gagal atau tiada audio terbina
+      let hasAudio = false;
+      let durationSec = estWordSec;
+      if (useNativeTalkingAudio) {
+        durationSec = await getAudioDurationSec(brollPath);
+      } else {
+        hasAudio = await generateMalayTts(ai, scene.narration_ms, wavPath);
+        durationSec = hasAudio ? await getAudioDurationSec(wavPath) : 6.0;
+      }
+      const frames = Math.max(60, Math.round(durationSec * 30));
 
       const hasPexels = hasAiVideo
         ? true
@@ -427,7 +454,20 @@ export async function renderTikTokVideo(opts: {
       const overlayChain = overlayFilters.join(',');
       let args: string[];
 
-      if (hasPexels) {
+      if (hasPexels && useNativeTalkingAudio) {
+        // Kekalkan suara watak bercakap lip-sync asli daripada Gemini Omni (0:a:0)!
+        args = [
+          '-y',
+          '-i', brollPath,
+          '-map', '0:v:0',
+          '-map', '0:a:0',
+          '-vf', `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,${overlayChain}`,
+          '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
+          '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '128k',
+          '-t', durationSec.toFixed(2),
+          clipPath,
+        ];
+      } else if (hasPexels) {
         args = [
           '-y',
           '-stream_loop', '-1', '-i', brollPath,
