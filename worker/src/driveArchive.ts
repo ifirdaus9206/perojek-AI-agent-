@@ -149,20 +149,24 @@ export async function archiveOldAssetsToDrive(): Promise<{ archived: number; ski
       const shortId = String(asset.id).slice(0, 6);
       const baseName = `${stamp}_${proj.slug}_${shortId}`;
 
-      // 1. Muat turun & muat naik video MP4 ke folder projek di Google Drive
+      // 1. Muat turun & muat naik video MP4 ke folder projek di Google Drive (jika fail masih wujud di Supabase)
       const vidRes = await fetch(asset.video_url, { signal: AbortSignal.timeout(60_000) });
-      if (!vidRes.ok) {
-        console.warn(`[DriveArchive] Video tidak dijumpai (${vidRes.status}) untuk ${asset.id}`);
+      let driveFileId = folderId;
+      if (vidRes.ok) {
+        const mp4Path = path.join(tmpDir, `${baseName}.mp4`);
+        await fs.writeFile(mp4Path, Buffer.from(await vidRes.arrayBuffer()));
+
+        const upMp4Out = await runGdrive(['mutate', 'upload', mp4Path, '--parent', folderId]);
+        driveFileId = parseCreatedId(upMp4Out) || folderId;
+        const mp4StoragePath = extractSupabaseStoragePath(asset.video_url);
+        if (mp4StoragePath) storagePathsToDelete.push(mp4StoragePath);
+      } else if (vidRes.status === 400 || vidRes.status === 404) {
+        console.warn(`[DriveArchive] Video ${asset.id} sudah tiada di Supabase (${vidRes.status}) — arkib teks & tandakan selesai.`);
+      } else {
+        console.warn(`[DriveArchive] Gagal muat turun sementara (${vidRes.status}) untuk ${asset.id}, cuba lagi nanti.`);
         skipped++;
         continue;
       }
-      const mp4Path = path.join(tmpDir, `${baseName}.mp4`);
-      await fs.writeFile(mp4Path, Buffer.from(await vidRes.arrayBuffer()));
-
-      const upMp4Out = await runGdrive(['mutate', 'upload', mp4Path, '--parent', folderId]);
-      const driveFileId = parseCreatedId(upMp4Out) || folderId;
-      const mp4StoragePath = extractSupabaseStoragePath(asset.video_url);
-      if (mp4StoragePath) storagePathsToDelete.push(mp4StoragePath);
 
       // 2. Simpan fail teks lengkap (skrip, prompt, kapsyen psiko & hashtag) dalam folder projek sama
       const txtContent = [
