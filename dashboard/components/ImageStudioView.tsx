@@ -73,6 +73,7 @@ interface ImageStudioViewProps {
   regeneratingScene: number | null;
   generatingPanels: Record<number, boolean>;
   renderingPanels: Record<number, boolean>;
+  approvedPanels?: Record<number, boolean>;
   studioError: string | null;
   lang: UiLang;
   onGoToQc: () => void;
@@ -80,6 +81,7 @@ interface ImageStudioViewProps {
   onFindIdeas: (category: string, customTopic: string) => Promise<void>;
   onBuildScriptSequential: (ideaText: string) => Promise<void>;
   onRegenerateScene: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
+  onApproveAndNext?: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onSavePanelEdits: (panelNumber: 1 | 2 | 3 | 4, patch: Partial<EditablePanelFields>) => Promise<void>;
   onGenerateImage: (panelNumber: 1 | 2 | 3 | 4) => Promise<void>;
   onGenerateAllImages: () => Promise<void>;
@@ -110,6 +112,7 @@ export function ImageStudioView({
   regeneratingScene,
   generatingPanels,
   renderingPanels,
+  approvedPanels = {},
   studioError,
   lang,
   onGoToQc,
@@ -117,6 +120,7 @@ export function ImageStudioView({
   onFindIdeas,
   onBuildScriptSequential,
   onRegenerateScene,
+  onApproveAndNext,
   onSavePanelEdits,
   onGenerateImage,
   onGenerateAllImages,
@@ -1061,6 +1065,52 @@ export function ImageStudioView({
                         </button>
                       )}
                     </div>
+
+                    {/* Bar Kelulusan Ketat 1-demi-1: Tunggu Lulus / Tidak sebelum jana panel seterusnya */}
+                    {onApproveAndNext && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                        <button
+                          type="button"
+                          disabled={planningScript || isRegenScript || isGenImg}
+                          onClick={() => onApproveAndNext(num)}
+                          className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white transition-colors disabled:opacity-50 whitespace-nowrap ${
+                            approvedPanels[num]
+                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                              : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
+                        >
+                          {planningScript && activeBuildingScene === num + 1 ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          {num < 4
+                            ? approvedPanels[num]
+                              ? lang === 'bm'
+                                ? `✅ Panel ${num} Lulus`
+                                : `✅ Panel ${num} Approved`
+                              : lang === 'bm'
+                                ? `✅ Lulus & Jana Panel ${num + 1}`
+                                : `✅ Approve & Build Panel ${num + 1}`
+                            : lang === 'bm'
+                              ? '✅ Lulus Panel 4 & Buka Video'
+                              : '✅ Approve Panel 4 & Unlock Video'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={planningScript || isRegenScript || isGenImg}
+                          onClick={() => onRegenerateScene(num)}
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50 whitespace-nowrap dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                        >
+                          {isRegenScript ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          )}
+                          {lang === 'bm' ? '❌ Tidak · Jana Semula' : '❌ Reject · Regenerate'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

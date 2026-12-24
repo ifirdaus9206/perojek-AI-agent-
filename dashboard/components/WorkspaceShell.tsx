@@ -142,6 +142,7 @@ export function WorkspaceShell() {
   const [playDaysLiveSynced, setPlayDaysLiveSynced] = useState(false);
   const [generatingPanels, setGeneratingPanels] = useState<Record<number, boolean>>({});
   const [renderingPanels, setRenderingPanels] = useState<Record<number, boolean>>({});
+  const [approvedPanels, setApprovedPanels] = useState<Record<number, boolean>>({});
   const [studioError, setStudioError] = useState<string | null>(null);
   const [videoError, setVideoError] = useState<string | null>(null);
 
@@ -967,65 +968,173 @@ export function WorkspaceShell() {
     };
   }
 
+  // Mod Kawalan Ketat 1-demi-1: Bina HANYA 1 babak (prompt + mesej + imej) dan BERHENTI menunggu kelulusan pemilik!
+  async function generateSingleSceneWithImage(
+    sceneNumber: 1 | 2 | 3 | 4,
+    ideaText: string,
+    prevPanels: StoryPanelRecord[],
+    bibleIn: string
+  ): Promise<StoryPanelRecord | null> {
+    if (!activeProject || !user) return null;
+    setActiveBuildingScene(sceneNumber);
+    const res = await fetch('/api/story/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appName: activeProject.appName || 'My App',
+        targetUrl: activeProject.targetUrl || 'https://example.com',
+        targetDomain: activeProject.targetDomain || '',
+        brandTagline: activeProject.brandTagline || '',
+        selectedStyle: activeProject.selectedStyle,
+        aspectRatio: activeProject.aspectRatio,
+        socialPlatform: activeProject.socialPlatform || 'tiktok',
+        targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
+        selectedIdea: ideaText,
+        qcPassedCount: qcSummary.fixedCount,
+        qcTotalCount: qcSummary.totalCount,
+        howToHint: extraNotes,
+        sceneNumber,
+        characterBible: bibleIn,
+        previousPanels: prevPanels.map((bp) => ({
+          panelNumber: bp.panelNumber,
+          captionEn: bp.captionEn,
+          voiceoverEn: bp.voiceoverEn,
+          imagePrompt: bp.imagePrompt,
+        })),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Gagal jana Panel ${sceneNumber}.`);
+
+    if (data.characterBible) {
+      setCharacterBible(data.characterBible);
+    }
+
+    const saved = await persistStoryPanelRecord(data.panel, storyPanels);
+
+    await persistProjectPatch({
+      selectedIdeaSummary: clampStr(ideaText, FIELD_LIMITS.selectedIdeaSummary),
+      ...(sceneNumber === 4 && data.tiktokPack ? { tiktokPack: data.tiktokPack } : {}),
+      gateImagesApproved: false,
+    });
+
+    // Terus jana 1 imej untuk babak ini sahaja supaya pemilik nampak lengkap (1 prompt + 1 imej + 1 mesej) sebelum tekan Lulus/Tidak
+    setGeneratingPanels((prev) => ({ ...prev, [sceneNumber]: true }));
+    try {
+      const imgRes = await fetch('/api/media/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: saved.imagePrompt,
+          aspectRatio: activeProject.aspectRatio,
+          style: activeProject.selectedStyle,
+          panelNumber: sceneNumber,
+          ...(sceneNumber === 3 && logo
+            ? { referenceLogo: { mimeType: logo.mimeType, dataBase64: logo.dataBase64 } }
+            : {}),
+          ...(sceneNumber === 3 && screenshots[0]
+            ? {
+                referenceScreenshot: {
+                  mimeType: screenshots[0].mimeType,
+                  dataBase64: screenshots[0].dataBase64,
+                },
+              }
+            : {}),
+        }),
+      });
+      const imgData = await imgRes.json();
+      if (imgRes.ok && imgData?.dataUrl) {
+        setPanelMedia((prev) => ({
+          ...prev,
+          [sceneNumber]: {
+            dataUrl: imgData.dataUrl,
+            dataBase64: imgData.dataBase64,
+            mimeType: imgData.mimeType || 'image/png',
+          },
+        }));
+      }
+    } catch {
+      // Pemilik masih boleh tekan Jana Imej secara manual jika gagal
+    } finally {
+      setGeneratingPanels((prev) => ({ ...prev, [sceneNumber]: false }));
+    }
+
+    return saved;
+  }
+
   async function handleBuildScriptSequential(ideaText: string) {
     if (!activeProject || !user) return;
     setPlanningScript(true);
     setStudioError(null);
     setPanelMedia({});
-    let runningBible = '';
-    const builtPanels: StoryPanelRecord[] = [];
-    let finalTiktokPack = activeProject.tiktokPack;
+    setApprovedPanels({});
+    setCharacterBible('');
 
     try {
-      for (const sceneNumber of [1, 2, 3, 4] as const) {
-        setActiveBuildingScene(sceneNumber);
-        const res = await fetch('/api/story/plan', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            appName: activeProject.appName || 'My App',
-            targetUrl: activeProject.targetUrl || 'https://example.com',
-            targetDomain: activeProject.targetDomain || '',
-            brandTagline: activeProject.brandTagline || '',
-            selectedStyle: activeProject.selectedStyle,
-            aspectRatio: activeProject.aspectRatio,
-            socialPlatform: activeProject.socialPlatform || 'tiktok',
-            targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
-            selectedIdea: ideaText,
-            qcPassedCount: qcSummary.fixedCount,
-            qcTotalCount: qcSummary.totalCount,
-            howToHint: extraNotes,
-            sceneNumber,
-            characterBible: runningBible,
-            previousPanels: builtPanels.map((bp) => ({
-              panelNumber: bp.panelNumber,
-              captionEn: bp.captionEn,
-              voiceoverEn: bp.voiceoverEn,
-              imagePrompt: bp.imagePrompt,
-            })),
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `Failed to generate Scene ${sceneNumber}.`);
-
-        if (data.characterBible) {
-          runningBible = data.characterBible;
-          setCharacterBible(runningBible);
-        }
-        if (data.tiktokPack) {
-          finalTiktokPack = data.tiktokPack;
-        }
-
-        const saved = await persistStoryPanelRecord(data.panel, storyPanels);
-        builtPanels.push(saved);
-        setStoryPanels([...builtPanels].sort((a, b) => a.panelNumber - b.panelNumber));
+      // Padam panel lama 2, 3, 4 supaya skrin bermula bersih dengan HANYA Panel 1 menunggu kelulusan!
+      for (const oldNum of [2, 3, 4] as const) {
+        await deleteDoc(doc(db, 'projects', activeProject.id, 'storyPanels', `panel_${oldNum}`)).catch(() => {});
       }
 
-      await persistProjectPatch({
-        selectedIdeaSummary: clampStr(ideaText, FIELD_LIMITS.selectedIdeaSummary),
-        ...(finalTiktokPack ? { tiktokPack: finalTiktokPack } : {}),
-        gateImagesApproved: false,
-      });
+      const saved1 = await generateSingleSceneWithImage(1, ideaText, [], '');
+      if (saved1) {
+        setStoryPanels([saved1]);
+        showToast(
+          lang === 'bm'
+            ? 'Panel 1 siap! Semak prompt, imej & mesej — tekan Lulus untuk jana Panel 2.'
+            : 'Panel 1 ready! Review prompt, image & message — approve to generate Panel 2.'
+        );
+      }
+    } catch (err) {
+      setStudioError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPlanningScript(false);
+      setActiveBuildingScene(null);
+    }
+  }
+
+  async function handleApproveAndNextPanel(panelNumber: 1 | 2 | 3 | 4) {
+    if (!activeProject || !user) return;
+    setApprovedPanels((prev) => ({ ...prev, [panelNumber]: true }));
+
+    if (panelNumber === 4) {
+      await handleApproveImagesGate();
+      return;
+    }
+
+    const nextNum = (panelNumber + 1) as 2 | 3 | 4;
+    if (storyPanels.some((p) => p.panelNumber === nextNum)) {
+      showToast(
+        lang === 'bm'
+          ? `Panel ${panelNumber} diluluskan!`
+          : `Panel ${panelNumber} approved!`
+      );
+      return;
+    }
+
+    setPlanningScript(true);
+    setStudioError(null);
+    try {
+      const ideaText =
+        activeProject.selectedIdeaSummary ||
+        ideas[0]?.titleEn ||
+        'Clever viral TikTok story';
+      const prevPanels = storyPanels
+        .filter((p) => p.panelNumber <= panelNumber)
+        .sort((a, b) => a.panelNumber - b.panelNumber);
+      const savedNext = await generateSingleSceneWithImage(nextNum, ideaText, prevPanels, characterBible);
+      if (savedNext) {
+        setStoryPanels((prev) =>
+          [...prev.filter((p) => p.panelNumber !== nextNum), savedNext].sort(
+            (a, b) => a.panelNumber - b.panelNumber
+          )
+        );
+        showToast(
+          lang === 'bm'
+            ? `Panel ${nextNum} siap! Sila semak & tekan Lulus atau Tidak.`
+            : `Panel ${nextNum} ready! Please review and approve or reject.`
+        );
+      }
     } catch (err) {
       setStudioError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -1037,6 +1146,7 @@ export function WorkspaceShell() {
   async function handleRegenerateScene(panelNumber: 1 | 2 | 3 | 4) {
     if (!activeProject || !user) return;
     setRegeneratingScene(panelNumber);
+    setApprovedPanels((prev) => ({ ...prev, [panelNumber]: false }));
     setStudioError(null);
     try {
       const ideaText =
@@ -1044,53 +1154,27 @@ export function WorkspaceShell() {
         ideas[0]?.titleEn ||
         'Clever ginger cat viral TikTok story for ages 12 to 50';
       const otherPanels = storyPanels
-        .filter((p) => p.panelNumber !== panelNumber)
-        .map((bp) => ({
-          panelNumber: bp.panelNumber,
-          captionEn: bp.captionEn,
-          voiceoverEn: bp.voiceoverEn,
-          imagePrompt: bp.imagePrompt,
-        }));
+        .filter((p) => p.panelNumber < panelNumber)
+        .sort((a, b) => a.panelNumber - b.panelNumber);
 
-      const res = await fetch('/api/story/plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          appName: activeProject.appName || 'My App',
-          targetUrl: activeProject.targetUrl || 'https://example.com',
-          targetDomain: activeProject.targetDomain || '',
-          brandTagline: activeProject.brandTagline || '',
-          selectedStyle: activeProject.selectedStyle,
-          aspectRatio: activeProject.aspectRatio,
-          socialPlatform: activeProject.socialPlatform || 'tiktok',
-          targetVideoDurationSeconds: activeProject.targetVideoDurationSeconds ?? 36,
-          selectedIdea: ideaText,
-          qcPassedCount: qcSummary.fixedCount,
-          qcTotalCount: qcSummary.totalCount,
-          howToHint: extraNotes,
-          sceneNumber: panelNumber,
-          characterBible,
-          previousPanels: otherPanels,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Failed to regenerate Scene ${panelNumber}.`);
-      if (data.characterBible) setCharacterBible(data.characterBible);
-
-      const saved = await persistStoryPanelRecord(data.panel, storyPanels);
-      setStoryPanels((prev) =>
-        [...prev.filter((p) => p.panelNumber !== panelNumber), saved].sort(
-          (a, b) => a.panelNumber - b.panelNumber
-        )
-      );
-      if (panelNumber === 4 && data.tiktokPack) {
-        await persistProjectPatch({ tiktokPack: data.tiktokPack });
+      const saved = await generateSingleSceneWithImage(panelNumber, ideaText, otherPanels, characterBible);
+      if (saved) {
+        setStoryPanels((prev) =>
+          [...prev.filter((p) => p.panelNumber !== panelNumber), saved].sort(
+            (a, b) => a.panelNumber - b.panelNumber
+          )
+        );
+        showToast(
+          lang === 'bm'
+            ? `Panel ${panelNumber} dijana semula! Semak sebelum tekan Lulus.`
+            : `Panel ${panelNumber} regenerated! Review before approving.`
+        );
       }
-      showToast(pick(UI_COPY.input.saved, lang));
     } catch (err) {
       setStudioError(err instanceof Error ? err.message : String(err));
     } finally {
       setRegeneratingScene(null);
+      setActiveBuildingScene(null);
     }
   }
 
@@ -1967,6 +2051,7 @@ export function WorkspaceShell() {
                         regeneratingScene={regeneratingScene}
                         generatingPanels={generatingPanels}
                         renderingPanels={renderingPanels}
+                        approvedPanels={approvedPanels}
                         studioError={studioError || videoError}
                         lang={lang}
                         onGoToQc={() => setActiveTab('audit')}
@@ -1974,6 +2059,7 @@ export function WorkspaceShell() {
                         onFindIdeas={handleFindIdeas}
                         onBuildScriptSequential={handleBuildScriptSequential}
                         onRegenerateScene={handleRegenerateScene}
+                        onApproveAndNext={handleApproveAndNextPanel}
                         onSavePanelEdits={handleSavePanelEdits}
                         onGenerateImage={handleGenerateImage}
                         onGenerateAllImages={handleGenerateAllImages}
