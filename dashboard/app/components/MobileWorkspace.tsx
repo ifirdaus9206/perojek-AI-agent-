@@ -214,7 +214,22 @@ export function MobileWorkspace(props: WorkspaceProps) {
             <span className="help">Mod Hibrid · Awan 24/7 + Studio PC</span>
           </div>
         </div>
-        <div className="actions-row">
+        <div className="actions-row" style={{ gap: 6 }}>
+          <a
+            href="/studio"
+            className="btn"
+            style={{
+              fontSize: 12,
+              padding: '6px 10px',
+              background: '#4f46e5',
+              color: '#fff',
+              borderColor: '#4338ca',
+              textDecoration: 'none',
+              fontWeight: 700,
+            }}
+          >
+            🧪 LapisQC
+          </a>
           <AutoRefresh intervalMs={10000} />
         </div>
       </header>
