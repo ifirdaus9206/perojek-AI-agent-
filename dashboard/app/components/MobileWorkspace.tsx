@@ -217,8 +217,6 @@ export function MobileWorkspace(props: WorkspaceProps) {
         <div className="actions-row" style={{ gap: 6 }}>
           <a
             href="https://studio.fzhab.online"
-            target="_blank"
-            rel="noopener noreferrer"
             className="btn"
             style={{
               fontSize: 12,
