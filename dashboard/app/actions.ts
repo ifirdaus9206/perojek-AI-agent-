@@ -528,6 +528,28 @@ export async function toggleProjectAutoDaily(formData: FormData) {
     });
   }
 
+  // Bila suis ditutup (OFF): hentikan projek & batalkan SERTA-MERTA semua tugas queued/running supaya gambar/video berhenti terus!
+  if (!nextVal) {
+    await db
+      .from('projects')
+      .update({ status: 'paused', updated_at: now })
+      .eq('id', projectId);
+    await db
+      .from('tasks')
+      .update({
+        status: 'cancelled',
+        error: 'Dihentikan oleh suis OFF pemilik',
+        finished_at: now,
+      })
+      .eq('project_id', projectId)
+      .in('status', ['queued', 'running']);
+  } else {
+    await db
+      .from('projects')
+      .update({ status: 'active', updated_at: now })
+      .eq('id', projectId);
+  }
+
   await audit('owner', nextVal ? 'project_auto_daily_on' : 'project_auto_daily_off', projectId, {});
   revalidatePath('/');
 }

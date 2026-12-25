@@ -144,6 +144,26 @@ async function main() {
         continue;
       }
 
+      // Sekat keras: jika projek sedang dijeda (OFF), batalkan tugas serta-merta tanpa jana gambar/video
+      if (task.project_id) {
+        const { data: projRow } = await db
+          .from('projects')
+          .select('status')
+          .eq('id', task.project_id)
+          .maybeSingle();
+        if (projRow?.status === 'paused') {
+          await db
+            .from('tasks')
+            .update({
+              status: 'cancelled',
+              error: 'Projek dijeda (suis OFF)',
+              finished_at: new Date().toISOString(),
+            })
+            .eq('id', task.id);
+          continue;
+        }
+      }
+
       try {
         const out = await runTask(task);
         await finish(task, out);
