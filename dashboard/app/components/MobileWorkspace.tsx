@@ -137,7 +137,7 @@ export type WorkspaceProps = {
 
 export function MobileWorkspace(props: WorkspaceProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(props.projects[0]?.id ?? '');
-  const [tab, setTab] = useState<'home' | 'media' | 'tasks' | 'projects'>('home');
+  const [tab, setTab] = useState<'home' | 'studio' | 'media' | 'tasks' | 'projects'>('home');
   const [videoFilter, setVideoFilter] = useState<'all' | 'unposted' | 'posted'>('all');
   const [characterStyle, setCharacterStyle] = useState<'human' | 'cat'>('cat');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -215,21 +215,22 @@ export function MobileWorkspace(props: WorkspaceProps) {
           </div>
         </div>
         <div className="actions-row" style={{ gap: 6 }}>
-          <a
-            href="https://studio.fzhab.online"
+          <button
+            type="button"
+            onClick={() => setTab('studio')}
             className="btn"
             style={{
               fontSize: 12,
               padding: '6px 10px',
-              background: '#4f46e5',
+              background: tab === 'studio' ? '#312e81' : '#4f46e5',
               color: '#fff',
               borderColor: '#4338ca',
-              textDecoration: 'none',
               fontWeight: 700,
+              cursor: 'pointer',
             }}
           >
-            🧪 LapisQC
-          </a>
+            🧪 Studio FZ
+          </button>
           <AutoRefresh intervalMs={10000} />
         </div>
       </header>
@@ -954,12 +955,55 @@ export function MobileWorkspace(props: WorkspaceProps) {
         );
       })()}
 
+      {/* Fasa 5: Tab Bersepadu Studio FZ (LapisQC + Editor CapCut) Di Dalam admin.fzhab.online */}
+      {tab === 'studio' && (
+        <section className="card" style={{ padding: 12, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+                🧪 Studio FZ (LapisQC · Imej 1–9 · Editor CapCut 720p/1080p)
+              </div>
+              <div className="help">
+                Projek aktif: <b>{activeProject?.name || 'Semua Projek'}</b>
+                {activeProject?.url ? ` · ${activeProject.url}` : ''}
+              </div>
+            </div>
+            <a
+              href="https://studio.fzhab.online"
+              target="_blank"
+              rel="noreferrer"
+              className="btn"
+              style={{ fontSize: 12, padding: '6px 10px', textDecoration: 'none', fontWeight: 600 }}
+            >
+              ↗ Buka Skrin Penuh
+            </a>
+          </div>
+          <iframe
+            src="https://studio.fzhab.online"
+            title="Studio FZ — LapisQC & Editor Video CapCut"
+            allow="clipboard-write; clipboard-read; microphone; autoplay; fullscreen"
+            style={{
+              width: '100%',
+              height: '78vh',
+              minHeight: 640,
+              border: '1px solid #e2e8f0',
+              borderRadius: 12,
+              background: '#ffffff',
+            }}
+          />
+        </section>
+      )}
+
       {/* Bar Navigasi Bawah Gaya Aplikasi Mudah Alih */}
       <nav className="bottom-nav" aria-label="Navigasi Utama">
         <div className="bottom-nav-inner">
           <button type="button" className={tab === 'home' ? 'nav-tab nav-tab-active' : 'nav-tab'} onClick={() => setTab('home')}>
             <span>🏠</span>
             <span>Utama</span>
+          </button>
+          <button type="button" className={tab === 'studio' ? 'nav-tab nav-tab-active' : 'nav-tab'} onClick={() => setTab('studio')}>
+            <span>🧪</span>
+            <span>Studio FZ</span>
           </button>
           <button type="button" className={tab === 'media' ? 'nav-tab nav-tab-active' : 'nav-tab'} onClick={() => setTab('media')}>
             <span>🎬</span>
