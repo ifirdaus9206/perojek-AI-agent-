@@ -203,7 +203,7 @@ export function MobileWorkspace(props: WorkspaceProps) {
       <header className="header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img
-            src="/logo-fz.jpg?v=2"
+            src="/logo-fz.jpg?v=6"
             alt="Logo Rasmi Bersama FZ"
             width={42}
             height={42}
