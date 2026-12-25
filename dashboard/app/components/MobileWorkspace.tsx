@@ -270,6 +270,61 @@ export function MobileWorkspace(props: WorkspaceProps) {
       {/* ================= TAB 1: UTAMA (HARIAN PROJEK INI) ================= */}
       {tab === 'home' && (
         <>
+          {/* Kawalan Pantas ON/OFF Auto-Bina Imej & Ejen Harian (Supaya Tidak Terus Membina Bila Tidak Digunakan) */}
+          {activeProject && (
+            <section
+              className="card"
+              style={{
+                padding: '12px 14px',
+                marginBottom: 12,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                borderColor: activeProject.auto_daily ? '#16a34a' : '#dc2626',
+                background: activeProject.auto_daily ? '#f0fdf4' : '#fef2f2',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14, color: activeProject.auto_daily ? '#166534' : '#991b1b' }}>
+                  {activeProject.auto_daily
+                    ? `🟢 Auto-Bina Imej & Video (${activeProject.name}): HIDUP (ON)`
+                    : `🔴 Auto-Bina Imej & Video (${activeProject.name}): DIMATIKAN (OFF)`}
+                </div>
+                <div className="help" style={{ marginTop: 2 }}>
+                  {activeProject.auto_daily
+                    ? 'Ejen akan menjana imej/video harian secara automatik. Tekan OFF bila tidak digunakan.'
+                    : 'Selamat — sistem TIDAK akan membina imej secara automatik sehingga anda tekan ON semula.'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      await toggleProjectAutoDaily(activeProject.id, !activeProject.auto_daily);
+                    })
+                  }
+                  className="btn"
+                  style={{
+                    padding: '8px 14px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    background: activeProject.auto_daily ? '#dc2626' : '#16a34a',
+                    color: '#fff',
+                    borderColor: activeProject.auto_daily ? '#b91c1c' : '#15803d',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {activeProject.auto_daily ? '⏹ Matikan (OFF)' : '▶ Hidupkan (ON)'}
+                </button>
+                <KillSwitchButton paused={props.paused} />
+              </div>
+            </section>
+          )}
+
           {/* Bar Status Ringkas (Kitaran 24 Jam 6:00 pagi – 5:59 pagi MYT + Kos Semalam) */}
           <section className="status-grid">
             <div className="card" style={{ marginBottom: 0, padding: 12 }}>
