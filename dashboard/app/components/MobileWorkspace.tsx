@@ -320,7 +320,10 @@ export function MobileWorkspace(props: WorkspaceProps) {
                       {isActiveAutoDaily ? '⏹ Matikan (OFF)' : '▶ Hidupkan (ON)'}
                     </button>
                   </form>
-                  <KillSwitchButton paused={props.paused} />
+                  <KillSwitchButton
+                    paused={props.paused}
+                    activeProjectCount={props.projects.filter((p) => p.status === 'active').length}
+                  />
                 </div>
               </section>
             );
