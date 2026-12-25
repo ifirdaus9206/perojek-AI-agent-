@@ -203,11 +203,11 @@ export function MobileWorkspace(props: WorkspaceProps) {
       <header className="header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img
-            src="/logo-fz.jpg?v=6"
+            src="/logo-fz.png?v=7"
             alt="Logo Rasmi Bersama FZ"
-            width={42}
-            height={42}
-            style={{ borderRadius: '50%', objectFit: 'cover', border: '2px solid #e2e8f0', flexShrink: 0 }}
+            width={44}
+            height={44}
+            style={{ borderRadius: '50%', objectFit: 'contain', flexShrink: 0 }}
           />
           <div>
             <h1 className="header-title">Hab Ejen Bersama FZ</h1>
