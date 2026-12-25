@@ -20,7 +20,7 @@ export default async function LoginPage({
       <div className="card" style={{ maxWidth: 400, width: '100%', padding: 24 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <img
-            src="/logo-fz.jpg?v=2"
+            src="/logo-fz.png?v=8"
             alt="Logo Rasmi Bersama FZ"
             width={96}
             height={96}

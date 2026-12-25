@@ -38,7 +38,7 @@ export default async function PublicBioPage() {
       <div style={{ width: '100%', maxWidth: 460 }}>
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <img
-            src="/logo-fz.jpg"
+            src="/logo-fz.png?v=8"
             alt="Bersama FZ"
             width={88}
             height={88}
